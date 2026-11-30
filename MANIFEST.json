@@ -1,11 +1,11 @@
 {
   "params.json": {
-    "bytes": 21238,
-    "sha256": "8c287424c3ce94f621343eafa91ddf07cd0d3ba3ce4b93584d960d7dbf9a3ba3"
+    "bytes": 25745,
+    "sha256": "f7ab96a193ebfa721f4e66efb2a18c33655a0ac9726de6ef871a09a664e315ff"
   },
   "params.md": {
-    "bytes": 34036,
-    "sha256": "88ca0659e884c3b6383b34e845b7eeac802709b232069681df043b4537efab20"
+    "bytes": 39802,
+    "sha256": "5ce4c1c0dbe4d7df9742a65bd5a7708010070ff707dce2fb379e84b69128b120"
   },
   "ruin_streams.json": {
     "bytes": 956264,
@@ -20,16 +20,16 @@
     "sha256": "8ee9ca16c8326bf15d8d289abb07b7a807dc707b49bd156d022d31f59384396e"
   },
   "HANDOFF.md": {
-    "bytes": 2933,
-    "sha256": "5664688efff90028ac5f295d4814677a6990cf634f3b600dec883d9b57b22e1b"
+    "bytes": 3335,
+    "sha256": "89fee2743a517aadd8e630f899deeb0db255271ea50067e080e473645ff7510e"
   },
   "run_all.sh": {
     "bytes": 4471,
     "sha256": "8175d04f17ee30bb8f367e1b96b259a178b2218156abc2a9165cb8dc3b0173dc"
   },
   "houses_table.md": {
-    "bytes": 4990,
-    "sha256": "6b7ab8f34b1e2c9cf5adb143924e490f2fc882c1183e3cca9ba00d51b11735e8"
+    "bytes": 5016,
+    "sha256": "fa65f8478ed1245d8a8a2e321c8dff0ca2cb1007f49860550de72b369b6a048e"
   },
   "params_initial.json": {
     "bytes": 4040,
@@ -68,8 +68,8 @@
     "sha256": "26fb1084fb2ee2e8e47a07edc1703632dd948c51291129820310e999d2d50fc4"
   },
   "src/house_table.py": {
-    "bytes": 10572,
-    "sha256": "16f65525acc23b100aaaf66f556880a370bc0a3faed56d82895357a8efd07df5"
+    "bytes": 10968,
+    "sha256": "06dea6ffe5da0700325b99a16d7670c22e2806dee04e978e190a8546368f7207"
   },
   "src/final_scene.py": {
     "bytes": 4101,
@@ -84,8 +84,8 @@
     "sha256": "a9195f644fa9d6c7a8e84dc08e43fd5b7236f09a3b2dd013c838fecd6424db02"
   },
   "src/make_textures.py": {
-    "bytes": 31839,
-    "sha256": "bedb5fa94c4235d511795e3589b00f377a2fb2ca199c28cad0a9b04e37857eef"
+    "bytes": 41691,
+    "sha256": "a912f6ce505e6e92fc02032ceca635b15385bf088819978063fc5fa6cca9923d"
   },
   "docs/window-audit-t22.md": {
     "bytes": 7544,
@@ -216,8 +216,8 @@
     "sha256": "5e70b8084878988155e0b3b330388b97755a047eb681a1ca61589442a818b023"
   },
   "web/building_opt.glb": {
-    "bytes": 4917968,
-    "sha256": "abb11f6ac7d264f973390fcab03f9ae5b7ab67a9f5ef4d6f298385b008ba2eaa"
+    "bytes": 7081716,
+    "sha256": "f2eabdf67664c8f9cf670fe9c9e86a4cef032f1324f37c6ca36b7574a68d32ef"
   },
   "compare/mat/warm_light.json": {
     "bytes": 516,
@@ -228,7 +228,7 @@
     "sha256": "bda15fa76d3dc932e35b7763e6eb67d040f3a4604daa0ad628a30297780168fa"
   },
   "compare/wall/wall_gain.json": {
-    "bytes": 591,
-    "sha256": "610ff74beba843028bf957e33873e34bb81b4afcf16e5fa6dd62e813a43d29d3"
+    "bytes": 664,
+    "sha256": "3fc22fe63208f7a497556771d41dc5ba46e8cc87c3590cbf9ff8ab2bee431b94"
   }
 }

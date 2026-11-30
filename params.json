@@ -1,4 +1,20 @@
 {
+ "_doc": "All geometry in build.py is generated from this file. Units: metres. Blender axes: +X east, +Y north, +Z up. Origin = centre of the plan-panel site bbox, z=0 = ground line under the plinth. See params.md for where each value comes from.",
+ "ref_scale": {
+  "_doc": "Alignment of the reference panels to metres (drawings have no dimension lines). plan: isotropic mpp from house-front width/storey; elevations: horizontal anchor = site extent from plan, vertical anchor = ground line + spire-cross tip height. Fixed (never tuned) so the compare loop cannot move the target.",
+  "plan_mpp": 0.11,
+  "plan_center_px": [
+   345,
+   480.5
+  ],
+  "site_W": 62.7,
+  "site_D": 101.97,
+  "H_anchor": 41.5,
+  "storey_h": 3.2,
+  "storey_px_front": 31.7,
+  "storey_px_west": 30.0,
+  "storey_px_north": 35.0
+ },
  "site": {
   "plaza_z": 4.2,
   "main": [
@@ -358,7 +374,7 @@
     "w_px": 92,
     "eave_dz": 0.2,
     "pitch": 37,
-    "gf": "stone",
+    "gf": "brick",
     "upper": "plaster",
     "timber": "x",
     "jetty": 0.45,
@@ -545,7 +561,7 @@
     "w_px": 96,
     "eave_dz": -0.5,
     "pitch": 30,
-    "gf": "stone",
+    "gf": "brick",
     "upper": "plaster",
     "timber": "braced",
     "jetty": 0.45,
@@ -846,10 +862,10 @@
    "rag_amp": 0.18,
    "brick_grow": 0.012,
    "residue": {
-    "per_m2": 0.045,
+    "per_m2": 0.13,
     "size": [
-     0.25,
-     1.0
+     0.7,
+     2.0
     ],
     "thick": [
      0.008,
@@ -858,35 +874,40 @@
     "chamfer": 0.003,
     "margin": 0.25,
     "seed": 7000,
-    "rag_n": 48,
-    "rag_amp": 0.18
+    "rag_n": 80,
+    "rag_amp": 0.36
    },
    "tex": {
     "h_lime": 0.85,
     "h_brick": 0.35,
     "h_joint": 0.12,
-    "band_px": 2.0,
-    "slope_gain": 2.6,
-    "contact_px": 3.5,
-    "contact_k": 0.42,
+    "band_px": 3.4,
+    "slope_gain": 3.8,
+    "contact_px": 4.0,
+    "contact_k": 0.5,
     "lip_px": 1.2,
-    "lip_gain": 1.05,
+    "lip_gain": 0.72,
     "normal_res": 1024,
-    "residue_thr": 0.66,
+    "residue_thr": 0.74,
     "residue_soft": 0.012,
-    "edge_gain": 1.0,
+    "edge_gain": 0.88,
     "edge_rgb": [
-     184,
-     176,
-     163
+     108,
+     102,
+     92
     ]
    },
    "nstr": {
-    "plaster": 1.1,
-    "plaster_b": 1.1,
-    "plaster_c": 1.1,
-    "plaster_d": 1.1,
-    "brick": 1.0
+    "plaster": 1.7,
+    "plaster_b": 1.7,
+    "plaster_c": 1.7,
+    "plaster_d": 1.7,
+    "brick": 1.65,
+    "brick_bare": 1.65,
+    "stone": 1.55,
+    "stone_moss": 1.55,
+    "rubble": 1.7,
+    "rubble_moss": 1.7
    },
    "_doc_m12b": "M12b (thin traditional lime coat): skin_r 0.035->0.015 (brick recessed 1.5 cm = the whole skin; the body's outer face is the brick, gap 0.012->0: no hidden plate), chamfer 0.012->0.0045, residue thick 0.025-0.035 -> 0.008-0.013, chamfer 0.010->0.003; break-edge lime darker/older; texture break band/contact shadow scaled to a 1-1.5 cm coat."
   },
@@ -1302,6 +1323,19 @@
   "eye": 1.6,
   "radius": 0.3
  },
+ "compare_lock": [
+  "cathedral.pinnacle_h",
+  "cathedral.apse.wall_top",
+  "cathedral.nave_wall_top",
+  "cathedral.tower_sw",
+  "cathedral.tower_se",
+  "cathedral.clerestory_pinnacles",
+  "cathedral.facade_pinnacle_top",
+  "cathedral.aisle_front_lancet",
+  "houses.list",
+  "ruin",
+  "cathedral.apse.cy"
+ ],
  "ruin": {
   "enabled": true,
   "seed": 404,
