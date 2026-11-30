@@ -1,10 +1,23 @@
 # Handoff
 
-## Current production asset
+## Local exterior wall update
 
-`web/building_opt.glb` — 7,081,716 bytes, sha256 `f2eabdf67664c8f9cf670fe9c9e86a4cef032f1324f37c6ca36b7574a68d32ef`.
+`web/building_opt.glb` is the local web preview asset. The new brick and lime maps and the rising-damp decal use the existing wall UVs, weather decals and lime-shell geometry.
 
-This is the file the live site loads. Exterior-wall textures are baked into it. The repo `tex/` directory is not part of this update. Do not add design references, `refs-t30/`, comparison stills, `building.blend`, or the raw `building.glb`.
+Run these commands from the repository root with Python, NumPy, Pillow and SciPy available.
+
+```sh
+python3 src/make_textures.py
+blender -b --python-exit-code 1 -P build.py
+```
+
+To apply just the wall maps to an existing optimized asset with the T31 material names, run:
+
+```sh
+python3 tools/update_wall_textures.py web/building_opt.glb web/building_opt.glb
+```
+
+The GLB update copies the existing Meshopt payloads byte for byte. Bare walls now use their own normal map. The baked wall maps are included in the GLB and the PNGs in `tex/` can be regenerated.
 
 # t22 local asset-only handoff — NOT a deployed website
 Only merge the asset/source changes deliberately. Do not overwrite cloud T-3 web runtime with local web files. Production 8bca20e was not browser-verified here.

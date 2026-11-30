@@ -12,16 +12,16 @@
     "sha256": "ee2949fdf4d1874a9ef5559eaadb329a30e9f9d2ca5718035ae72e4b3e8cf78c"
   },
   "build.py": {
-    "bytes": 89331,
-    "sha256": "234b8c7222d9b243a5c711f52eaf12234e44e46d7fa92d904b2bca3726e23ab8"
+    "bytes": 94349,
+    "sha256": "9a6a67a0bc70b020a6a251a266ab1be96cf412a4ff87aec590e287219a92c365"
   },
   "spaces.json": {
     "bytes": 46285,
     "sha256": "8ee9ca16c8326bf15d8d289abb07b7a807dc707b49bd156d022d31f59384396e"
   },
   "HANDOFF.md": {
-    "bytes": 3335,
-    "sha256": "89fee2743a517aadd8e630f899deeb0db255271ea50067e080e473645ff7510e"
+    "bytes": 3710,
+    "sha256": "7badc62b75ccfe9b721b60ebc432b7ad55d39c2ec2b5218c74dc19c2d0517a34"
   },
   "run_all.sh": {
     "bytes": 4471,
@@ -84,8 +84,8 @@
     "sha256": "a9195f644fa9d6c7a8e84dc08e43fd5b7236f09a3b2dd013c838fecd6424db02"
   },
   "src/make_textures.py": {
-    "bytes": 41691,
-    "sha256": "a912f6ce505e6e92fc02032ceca635b15385bf088819978063fc5fa6cca9923d"
+    "bytes": 41233,
+    "sha256": "c86297e736c670ea461ef31efcaf88e26ffeb910793ab8ffaa36dc43170465ef"
   },
   "docs/window-audit-t22.md": {
     "bytes": 7544,
@@ -216,8 +216,8 @@
     "sha256": "5e70b8084878988155e0b3b330388b97755a047eb681a1ca61589442a818b023"
   },
   "web/building_opt.glb": {
-    "bytes": 7081716,
-    "sha256": "f2eabdf67664c8f9cf670fe9c9e86a4cef032f1324f37c6ca36b7574a68d32ef"
+    "bytes": 10128256,
+    "sha256": "be1a8739f4bacc124622db59ad9639a11cec7832c7e0bde9823e878a4279c2ea"
   },
   "compare/mat/warm_light.json": {
     "bytes": 516,
@@ -230,5 +230,13 @@
   "compare/wall/wall_gain.json": {
     "bytes": 664,
     "sha256": "3fc22fe63208f7a497556771d41dc5ba46e8cc87c3590cbf9ff8ab2bee431b94"
+  },
+  "reproduce_assets.sh": {
+    "bytes": 2201,
+    "sha256": "163617b0c5894d20abb1ba57c00084faaf2815d1844c9ae88da93416fff946bb"
+  },
+  "tools/update_wall_textures.py": {
+    "bytes": 4245,
+    "sha256": "15f756b84ab77378f3503978804c3341650e70dc7c97a78b49eb66cca80e8421"
   }
 }

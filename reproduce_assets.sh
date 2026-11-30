@@ -8,6 +8,7 @@ mkdir -p logs compare/wall check web evidence/windows
 python3 -m unittest check/test_alley_layout.py check/test_asset_pipeline.py -v > logs/unit.log 2>&1
 python3 src/house_table.py
 python3 src/params_md.py
+python3 src/make_textures.py > logs/textures.log 2>&1
 "$BL" -b -t 4 --python-exit-code 1 -P build.py > logs/build.log 2>&1
 "$BL" -b -t 4 --python-exit-code 1 building.blend -P check/test_aperture_geometry.py > logs/apertures.log 2>&1
 "$BL" -b -t 4 --python-exit-code 1 building.blend -P check/test_glass_assets.py -- --report check/glass_report.json > logs/glass.log 2>&1
