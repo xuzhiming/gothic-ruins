@@ -54,6 +54,10 @@ def save_normal(name, h, strength, res=512):
     dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1))/2*strength; dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0))/2*strength
     n = np.dstack([-dx, dy, np.ones_like(h)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
     Image.fromarray(np.clip((n*0.5 + 0.5)*255, 0, 255).astype(np.uint8)).resize((res, res), Image.LANCZOS).save(os.path.join(OUT, name + ".png"))
+def save_rough(name, r, res=512):
+    """grayscale roughness map (Non-Color); 1 = fully matte. r in [0,1]."""
+    Image.fromarray(np.clip(r*255, 0, 255).astype(np.uint8)).resize((res, res), Image.LANCZOS).save(os.path.join(OUT, name + ".png"))
+
 def sm(x, a, b): t = np.clip((x - a)/(b - a), 0, 1); return t*t*(3 - 2*t)
 def blocks(n, rows, cols, mortar, seed, stagger=True):
     """periodic running-bond block layout: rows | n and cols | n. returns block id, mortar mask, distance-to-joint (px)"""
@@ -81,24 +85,46 @@ WALL_K = {k: v for k, v in json.load(open(WALL_K_F)).items() if not k.startswith
 # ref (left_west / front_south cathedral): light warm-grey ashlar Lab ~(58, 1, 4) lit, clear darker joints, per-block tone steps,
 # dark soot runoff, pale weathered arrises.
 def stone(seed=1):
+    # t30u: stay grey ashlar (not brick). Darker/damper, with soot runoff and modest joint/face
+    # moss baked into the base map so VERTICAL walls (which do not get stone_moss) read wet, not clean/dry.
     n = 1024; bid, mort, d = blocks(n, 8, 4, 3, seed)
     pb = per_block(bid, seed + 1, 3)
-    base = col((148, 142, 135))*(0.82 + 0.3*pb[..., :1]) + (pb - 0.5)*0.012
+    # t30u v2: dirtier/damper grey (house plinth band is this material; church stays ashlar, not brick)
+    base = col((118, 114, 110))*(0.78 + 0.36*pb[..., :1]) + (pb - 0.5)*0.010
     tone = pnoise(seed + 2, n, 2.2, kmin=1.0); mott = pnoise(seed + 3, n, 1.4, kmin=4.0); grain = pnoise(seed + 4, n, 0.3, kmin=60.0)
-    img = base*(0.86 + 0.14*tone[..., None] + 0.1*mott[..., None] + 0.07*grain[..., None])
-    img *= (0.84 + 0.16*np.clip(d/8.0, 0, 1))[..., None]                     # worn, darker arrises along the joints
-    ero = (pb[..., 1] < 0.05); pit = pnoise(seed + 5, n, 1.0, kmin=12.0)      # eroded / spalled blocks
-    img = np.where(ero[..., None], img*(0.72 + 0.25*pit[..., None]), img)
-    streak = pnoise(seed + 6, n, 1.8, kx=1.0, ky=5.0, kmin=2.0)               # soot / water runoff (long in v)
-    s = sm(streak, 0.55, 0.95)*(0.4 + 0.6*tone)
-    img = img*(1 - 0.38*s[..., None]) + col((58, 55, 50))*0.38*s[..., None]
-    lich = sm(pnoise(seed + 7, n, 1.1, kmin=14.0), 0.88, 0.96)
-    img = img*(1 - 0.4*lich[..., None]) + col((172, 168, 140))*0.4*lich[..., None]
-    img[mort] = col((104, 99, 91))*(0.85 + 0.3*pnoise(seed + 8, n, 0.6, kmin=20)[mort][..., None])
+    img = base*(0.82 + 0.18*tone[..., None] + 0.10*mott[..., None] + 0.07*grain[..., None])
+    img *= (0.76 + 0.24*np.clip(d/8.0, 0, 1))[..., None]                     # worn, darker arrises along the joints
+    ero = (pb[..., 1] < 0.09); pit = pnoise(seed + 5, n, 1.0, kmin=12.0)      # eroded / spalled blocks
+    img = np.where(ero[..., None], img*(0.66 + 0.25*pit[..., None]), img)
+    streak = pnoise(seed + 6, n, 1.8, kx=1.0, ky=6.5, kmin=2.0)               # stronger soot / water runoff on vertical faces
+    s = sm(streak, 0.42, 0.95)*(0.50 + 0.50*tone)
+    img = img*(1 - 0.56*s[..., None]) + col((40, 38, 36))*0.56*s[..., None]
+    damp = sm(pnoise(seed + 9, n, 2.0, kmin=1.5), 0.50, 0.92)
+    img = img*(1 - 0.26*damp[..., None]) + col((56, 54, 50))*0.26*damp[..., None]
+    lich = sm(pnoise(seed + 7, n, 1.1, kmin=10.0), 0.80, 0.95)
+    img = img*(1 - 0.32*lich[..., None]) + col((138, 136, 114))*0.32*lich[..., None]
+    # modest green moss in joints and damp patches (keep ashlar grey, not a moss wall)
+    jm = sm(pnoise(seed + 10, n, 1.4, kmin=6.0) + 0.45*mort.astype(float), 0.66, 0.96)*(0.60 + 0.40*damp)
+    img = img*(1 - 0.46*jm[..., None]) + col((52, 62, 38))*0.46*jm[..., None]
+    img[mort] = col((62, 60, 54))*(0.78 + 0.28*pnoise(seed + 8, n, 0.6, kmin=20)[mort][..., None])
     return img, mort
 img, mort = stone(); save("stone", img)
-_b, _m, _d = blocks(1024, 8, 4, 3, 1); save_normal("stone_n", np.clip(_d/6.0, 0, 1) + 0.15*pnoise(9, 1024, 1.2, kmin=6.0), 3.0)
-save("stone_moss", moss_layer(img, 1024, 31, 0.34, joints=mort.astype(float)))
+# t30u v3: pitted, uneven ashlar faces + deeper irregular joints (plinth band + church); color unchanged
+_b, _m, _d = blocks(1024, 8, 4, 3, 1)
+_pb = per_block(_b, 2, 3)
+_pit = pnoise(9, 1024, 1.0, kmin=8.0); _fine = pnoise(10, 1024, 0.5, kmin=28.0); _spall = pnoise(11, 1024, 1.4, kmin=14.0)
+_hs = np.clip(_d/4.2, 0, 1)**0.72
+_hs = _hs * (0.82 + 0.28*_pb[..., 0])
+_hs = _hs + 0.16*_pit + 0.08*_fine
+_ero = (_pb[..., 1] < 0.12)
+_hs = np.where(_ero, _hs*(0.55 + 0.35*_spall) - 0.10*(1.0 - _spall), _hs)
+_hs = np.where(_m, 0.04 + 0.05*_fine, _hs)
+save_normal("stone_n", np.clip(_hs, 0, 1.6), 5.2, res=1024)
+_rs = 0.90 + 0.08*_fine + 0.05*_pit
+_rs = np.where(_m, np.clip(_rs - 0.02, 0.82, 0.99), np.clip(_rs, 0.88, 0.99))
+_rs = np.where(_ero, np.clip(_rs + 0.04, 0, 0.99), _rs)
+save_rough("stone_r", _rs, res=1024); save_rough("stone_moss_r", np.clip(_rs + 0.02, 0, 0.99), res=1024)
+save("stone_moss", moss_layer(img, 1024, 31, 0.48, joints=mort.astype(float)))
 # ---------------- rubble / plinth masonry (terrace walls, house plinths, ruins): 512 px over 4 m. ref: big rough squared blocks
 # (rows 0.5 m, blocks 0.5-1.0 m, random per-row offsets), light greige Lab ~(57, 2, 6), dark deep joints (62,60,55), weathered faces.
 def rubble(seed=2):
@@ -114,14 +140,22 @@ def rubble(seed=2):
     dy = np.minimum(yw % rh, rh - 1 - yw % rh); d = np.minimum(dist, dy)
     wob = 3.0*pnoise(seed + 9, n, 1.2, kmin=6.0); mort = d < 3 + wob
     pb = per_block(bid, seed + 1, 3)
-    img = col((150, 139, 127))*(0.74 + 0.42*pb[..., :1]) + (pb - 0.5)*0.03
-    img *= (0.76 + 0.34*pnoise(seed + 2, n, 1.5, kmin=2.0)[..., None])*(0.62 + 0.38*np.clip((d - 3)/16, 0, 1))[..., None]   # rounded, darker edges
-    s = sm(pnoise(seed + 4, n, 1.7, kx=1.0, ky=5.0, kmin=2.0), 0.6, 0.95); img = img*(1 - 0.35*s[..., None]) + col((60, 56, 50))*0.35*s[..., None]
-    lich = sm(pnoise(seed + 5, n, 1.3, kmin=8.0), 0.82, 0.93); img = img*(1 - 0.35*lich[..., None]) + col((120, 124, 88))*0.35*lich[..., None]
-    img[mort] = col((56, 53, 48))*(0.8 + 0.4*pnoise(seed + 3, n, 0.5, kmin=20)[mort][..., None])
-    h = np.sqrt(np.clip((d - 2)/14.0, 0, 1)) + 0.25*pnoise(42, n, 1.4, kmin=3.0)
+    # t30u v2: dirtier, damper, mossier rusticated plinth — texture only
+    img = col((118, 106, 92))*(0.70 + 0.48*pb[..., :1]) + (pb - 0.5)*0.025
+    img *= (0.70 + 0.38*pnoise(seed + 2, n, 1.5, kmin=2.0)[..., None])*(0.52 + 0.48*np.clip((d - 3)/16, 0, 1))[..., None]
+    s = sm(pnoise(seed + 4, n, 1.7, kx=1.0, ky=5.0, kmin=2.0), 0.48, 0.95); img = img*(1 - 0.48*s[..., None]) + col((40, 36, 32))*0.48*s[..., None]
+    lich = sm(pnoise(seed + 5, n, 1.3, kmin=5.0), 0.62, 0.90); img = img*(1 - 0.55*lich[..., None]) + col((72, 82, 48))*0.55*lich[..., None]
+    damp = sm(pnoise(seed + 6, n, 2.0, kmin=1.5), 0.48, 0.92)
+    img = img*(1 - 0.24*damp[..., None]) + col((58, 52, 42))*0.24*damp[..., None]
+    img[mort] = col((40, 42, 30))*(0.72 + 0.35*pnoise(seed + 3, n, 0.5, kmin=20)[mort][..., None])
+    pit = pnoise(42, n, 1.4, kmin=3.0); fine = pnoise(43, n, 0.5, kmin=22.0)
+    h = np.sqrt(np.clip((d - 2)/11.0, 0, 1)) + 0.32*pit + 0.10*fine
+    h = np.where(mort, 0.04 + 0.05*fine, h * (0.80 + 0.30*pb[..., 0]))
     return img, mort, h
-img, mort, h = rubble(); save("rubble", img); save_normal("rubble_n", h, 3.0); save("rubble_moss", moss_layer(img, 512, 41, 0.4, joints=mort.astype(float)))
+img, mort, h = rubble(); save("rubble", img); save_normal("rubble_n", h, 5.0, res=1024)
+save_rough("rubble_r", np.clip(0.90 + 0.08*pnoise(44, 512, 0.6, kmin=16.0) + 0.04*pnoise(45, 512, 1.2, kmin=5.0), 0.86, 0.99), res=1024)
+save_rough("rubble_moss_r", np.clip(0.92 + 0.06*pnoise(44, 512, 0.6, kmin=16.0), 0.88, 0.99), res=1024)
+save("rubble_moss", moss_layer(img, 512, 41, 0.62, joints=mort.astype(float)))
 # ---------------- slate (gap #7: blue-grey, 0.25 m courses x 0.5 m slates, light lower edges + shadow line, per-slate variation,
 # lichen + lost slates kept): 1024 px over 2 m. UVs are slope-aligned (build.py roof_slope): image rows = courses parallel to the eave.
 def slate(seed=3):
@@ -140,22 +174,73 @@ def slate(seed=3):
     h = (y/rh)*0.8 + 0.2*np.clip(d/4, 0, 1); h[mort] = 0; h[broken] = 0.1
     return img, h
 img, h = slate(); save("slate", img); save_normal("slate_n", h, 4.0)
-# ---------------- brick (M10): 512 px over 2 m, 32 courses (6.25 cm) x 8 (25 cm). brick_red = chimney stacks (unchanged).
-# brick = house walls (E3/E4 bodies, brick ground floors, patches): ref front_south E4 / iso east row -> soft salmon brick
-# Lab ~(52, 7, 12) (much less saturated than before), pale lime mortar, per-brick tone, lime-wash / plaster residue (~12 %), soot.
+# ---------------- brick (M10): brick_red = chimney stacks, still 512 px / 2 m, 32 x 8 (unchanged).
+# t30u house brick: 576 px / 2 m, 24 courses (8.333 cm) x 8 (25 cm), ratio 3.00, wet ochre-red, yellow-brown mortar,
+# large torn damp lime scabs (~26 % by residue_thr) on a brick base. WALL_K identity (no salmon recorrection).
 bid, mort, d = blocks(512, 32, 8, 2, 4); pb = per_block(bid, 5, 3)
 img = col((128, 84, 64))*(0.72 + 0.45*pb[..., :1]) + (pb - 0.5)*0.05
 img *= (0.8 + 0.3*pnoise(14, 512, 1.6, kmin=2.0)[..., None])
 s_ = sm(pnoise(15, 512, 1.6, kx=1.0, ky=6.0, kmin=3.0), 0.5, 0.95); img = img*(1 - 0.45*s_[..., None]) + col((40, 32, 28))*0.45*s_[..., None]
 img[mort] = col((140, 132, 118))*(0.7 + 0.3*pnoise(16, 512, 0.5, kmin=20)[mort][..., None]); save("brick_red", img)
-def brick_field(n, tile_m, seed, rgb, var=0.32):
-    """salmon brick + pale mortar at true scale (6.25 cm courses, 25 cm bricks) for a tile of tile_m metres"""
-    rows, cols = int(round(tile_m/0.0625)), int(round(tile_m/0.25)); bid, mort, d = blocks(n, rows, cols, max(1, n//rows//7), seed)
-    pb = per_block(bid, seed + 1, 3)
-    img = col(rgb)*(1 - var/2 + var*pb[..., :1]) + (pb - 0.5)*0.035
-    img *= (0.86 + 0.22*pnoise(seed + 2, n, 1.6, kmin=2.0)[..., None])
-    img[mort] = col((172, 162, 147))*(0.82 + 0.22*pnoise(seed + 3, n, 0.5, kmin=20)[mort][..., None])
-    return img, mort, d
+# t30u Scheme A: ~3:1 running bond. 24 courses x 8 stretchers over 2 m = 8.333 cm x 25.0 cm
+# (ratio 3.00), near classic 75 x 225 mm including joints. TILE_M stays 2.0 / 4.0 / 8.0 m so
+# UVs and the M13 8 m plaster phase are unchanged. Pixel size is 24 px/course (288 px/m) so
+# rows and cols divide n: 576 / 2 m, 1152 / 4 m, 2304 / 8 m. (512 is not divisible by 24.)
+BRICK_COURSE_M = 2.0 / 24
+BRICK_LEN_M = 2.0 / 8
+def brick_px(tile_m, px_per_course=24):
+    return int(round(tile_m / BRICK_COURSE_M)) * px_per_course
+def brick_field(n, tile_m, seed, rgb=None, var=0.55):
+    """muted wet umber / dirty ochre-red running bond + deep yellow-brown mortar at ~3:1.
+    rgb is accepted for call-site compatibility but the v2 mix is a low-chroma three-colour palette.
+    t30u v3: wavy/uneven courses, variable joints, pitted/chipped faces, height field for relief."""
+    rows, cols = int(round(tile_m / BRICK_COURSE_M)), int(round(tile_m / BRICK_LEN_M))
+    mortar = max(2, int(round(0.011 * n / tile_m)))   # ~11 mm mean joints; width varies below
+    bid, mort, d = blocks(n, rows, cols, mortar, seed)
+    # stronger wavy courses + slight horizontal warp so bricks are not perfect rectangles
+    amp_y = max(4.0, 0.016 * n / tile_m)
+    amp_x = max(2.5, 0.010 * n / tile_m)
+    yw = np.round(amp_y * (pnoise(seed + 11, n, 2.0, kmin=2.0) - 0.5)
+                  + 0.45*amp_y * (pnoise(seed + 16, n, 1.2, kmin=6.0) - 0.5)).astype(int)
+    xw = np.round(amp_x * (pnoise(seed + 12, n, 2.0, kmin=2.0) - 0.5)
+                  + 0.40*amp_x * (pnoise(seed + 17, n, 1.1, kmin=7.0) - 0.5)).astype(int)
+    yy = (np.arange(n)[:, None] + yw) % n; xx = (np.arange(n)[None, :] + xw) % n
+    bid, mort, d = bid[yy, xx], mort[yy, xx], d[yy, xx]
+    pb = per_block(bid, seed + 1, 6)
+    # uneven joint width (deeper, less tidy courses)
+    wob = pnoise(seed + 8, n, 1.3, kmin=5.0)
+    mort_th = mortar * (0.65 + 0.90*wob)
+    mort = d < mort_th
+    # per-brick palette: sooty black-brown / muted rust / dull yellow-brown (low chroma) — v2 colors kept
+    w = np.clip(pb[..., 0:3], 1e-4, 1); w = w**2.4; w = w / w.sum(-1, keepdims=True)
+    pal = (col((70, 56, 48))*w[..., 0:1] + col((118, 80, 66))*w[..., 1:2] + col((116, 98, 76))*w[..., 2:3])
+    lum = 0.92 + 0.48*pb[..., 3:4]                    # mid lifted toward L~32-34; sooty bricks stay darker
+    img = pal*lum
+    grain = pnoise(seed + 2, n, 1.4, kmin=3.0); pit = pnoise(seed + 4, n, 0.7, kmin=18.0)
+    pit2 = pnoise(seed + 18, n, 0.55, kmin=28.0)
+    img *= (0.88 + 0.16*grain[..., None])
+    chip = (pb[..., 4] < 0.28) & (pit < 0.44)
+    img = np.where(chip[..., None], img*(0.74 + 0.18*pit[..., None]), img)
+    # corner/arris spalls: not a perfect extruded rectangle
+    arris = (d < mort_th * 2.4) & ((pb[..., 4] < 0.38) | (pit2 < 0.22))
+    img = np.where(arris[..., None], img*(0.70 + 0.22*pit2[..., None]), img)
+    img *= (0.82 + 0.18*np.clip((d.astype(float) - mort_th) / max(mortar*2.4, 1), 0, 1))[..., None]
+    wet = sm(pnoise(seed + 5, n, 2.0, kmin=2.0), 0.50, 0.95)
+    img = img*(1 - 0.14*wet[..., None])
+    st = sm(pnoise(seed + 6, n, 1.7, kx=1.0, ky=6.5, kmin=2.5), 0.52, 0.96)
+    img = img*(1 - 0.18*st[..., None]) + col((42, 36, 32))*0.18*st[..., None]
+    dirt = sm(pnoise(seed + 7, n, 2.0, kmin=1.5), 0.58, 0.92)
+    img = img*(1 - 0.10*dirt[..., None])
+    img[mort] = col((78, 64, 46))*(0.82 + 0.26*pnoise(seed + 3, n, 0.5, kmin=20)[mort][..., None])
+    # height: proud/recessed bricks, pitted faces, chips, deep uneven grooves (v3 relief)
+    face = 0.30 + 0.22*pb[..., 5]
+    surf = 0.10*grain + 0.08*pit + 0.05*pit2
+    deep = (pit < 0.22).astype(float) * 0.16 * (0.22 - pit) / 0.22
+    h = face + surf - deep
+    h = np.where(chip, h*0.55 + 0.04, h)
+    h = np.where(arris, h*0.42 + 0.03, h)
+    h = np.where(mort, 0.025 + 0.035*pnoise(seed + 3, n, 0.5, kmin=20), h)
+    return img, mort, d, h
 # gap #12 (M12): the lime plaster is the OUTER layer. Height: lime ~0.85 > brick face ~0.35 > joints ~0.12, a 2-4 px sloped break
 # band; baked micro-AO: dark contact shadow on the brick just inside the break, lit thick lip on the plaster edge (the M11 rim
 # darkened the plaster OUTSIDE the break = read as brick on top). Normals saved at 1024 px (M11: 512 px for 4-8 m tiles).
@@ -164,58 +249,136 @@ from scipy import ndimage
 def pdist(mask):
     """periodic euclidean distance (px) from every pixel to the nearest pixel NOT in mask (0 outside the mask)"""
     n = mask.shape[0]; t = np.tile(mask, (3, 3)); d = ndimage.distance_transform_edt(t); return d[n:2*n, n:2*n]
-def layered(m, bd, grain, base_img, brick_img, bmort):
+def fray_mask(m, seed, px=2.8):
+    """offset the outline by +/- px with mid- and high-frequency periodic noise; keeps large islands, ragged rain-wet edges"""
+    n = m.shape[0]; din = pdist(m); dout = pdist(~m)
+    sd = np.where(m, din, -dout)
+    nse = (pnoise(seed, n, 1.15, kmin=7.0) - 0.5) * 2.0 * px
+    nse = nse + (pnoise(seed + 1, n, 0.8, kmin=18.0) - 0.5) * px
+    nse = nse + (pnoise(seed + 2, n, 0.55, kmin=36.0) - 0.5) * 0.35 * px   # high-freq nibble, edges only
+    return (sd + nse) > 0
+def tear_lime(m, seed, px=4.2):
+    """Ragged, frayed outlines + sparse holes/cracks on existing LARGE scabs only.
+    Coverage stays close to the input; never spray-adds lime across the brick field."""
+    n = m.shape[0]
+    # coalesce islands, drop specks (periodic)
+    m = ndimage.binary_opening(np.tile(m, (3, 3)), iterations=1)[n:2*n, n:2*n]
+    m = ndimage.binary_closing(np.tile(m, (3, 3)), iterations=2)[n:2*n, n:2*n]
+    m = fray_mask(m, seed, px=px)
+    din = pdist(m); dout = pdist(~m)
+    jag = pnoise(seed + 3, n, 0.7, kmin=22.0)
+    jag2 = pnoise(seed + 4, n, 0.5, kmin=40.0)
+    out = m.copy()
+    # nibble inward along the lime rim (torn film); do not flood-add lime onto brick
+    out[m & (din < 5.0) & ((jag < 0.26) | (jag2 < 0.16))] = False
+    # sparse short outward teeth only, 2 px
+    out[(~m) & (dout < 2.2) & ((jag > 0.88) | (jag2 > 0.90))] = True
+    # few holes deep inside large islands
+    holes = (pnoise(seed + 5, n, 1.6, kmin=5.0) > 0.935) & (pdist(out) > 12.0) & out
+    holes = ndimage.binary_opening(np.tile(holes, (3, 3)), iterations=1)[n:2*n, n:2*n]
+    holes = ndimage.binary_dilation(np.tile(holes, (3, 3)), iterations=1)[n:2*n, n:2*n] & out
+    crack = pnoise(seed + 6, n, 1.1, kx=2.0, ky=14.0, kmin=10.0)
+    cracks = (crack < 0.07) & (pdist(out) > 8.0) & out
+    out = out & ~holes & ~cracks
+    return out, cracks, holes
+def layered(m, bd, grain, base_img, brick_img, bmort, brick_h=None):
     """lime layer over brick: m = brick exposed. returns albedo, height"""
-    T = PLT; din = pdist(m); dout = pdist(~m)          # px into the brick / px into the plaster from the break
-    hb = np.where(bmort, T["h_joint"], T["h_brick"] + 0.06*np.clip(bd/2.0 - 0.5, 0, 1))
-    ramp = np.clip(1.0 - din/T["band_px"], 0, 1)       # sloped break band on the brick side (plaster edge slopes down to brick)
-    h = np.where(m, hb + (T["h_lime"] - hb)*ramp**1.5, T["h_lime"]) + 0.04*grain
-    ao = 1.0 - T["contact_k"]*np.exp(-np.maximum(din - T["band_px"]*0.6, 0)/T["contact_px"])   # contact shadow just inside the break
+    T = PLT; n = m.shape[0]; din = pdist(m); dout = pdist(~m)
+    if brick_h is not None:
+        hb = np.where(bmort, T["h_joint"], T["h_joint"] + (T["h_brick"] - T["h_joint"]) * np.clip(brick_h / 0.55, 0.15, 1.4))
+    else:
+        hb = np.where(bmort, T["h_joint"], T["h_brick"] + 0.10*np.clip(bd/2.0 - 0.5, 0, 1))
+    # spatially varying break-band width so the torn edge is not a uniform bevel
+    band = T["band_px"] * (0.70 + 0.70*pnoise(901, n, 1.2, kmin=9.0))
+    ramp = np.clip(1.0 - din/np.maximum(band, 0.8), 0, 1)
+    lime_surf = 0.030*grain + 0.040*pnoise(902, n, 0.6, kmin=22.0) + 0.022*pnoise(903, n, 1.1, kmin=8.0)
+    h = np.where(m, hb + (T["h_lime"] - hb)*ramp**1.35, T["h_lime"] + lime_surf)
+    ao = 1.0 - T["contact_k"]*np.exp(-np.maximum(din - T["band_px"]*0.6, 0)/T["contact_px"])
     img = np.where(m[..., None], brick_img*np.where(m, ao, 1.0)[..., None], base_img)
-    edge = m & (ramp > 0.25)                            # broken plaster edge (fresh lime section) on the slope
+    edge = m & (ramp > 0.25)
     img = np.where(edge[..., None], base_img*T["edge_gain"]*(0.9 + 0.1*ramp)[..., None], img)
-    lip = (~m) & (dout < T["lip_px"])                   # lit thick outer lip
+    lip = (~m) & (dout < T["lip_px"])
     img = np.where(lip[..., None], np.clip(base_img*T["lip_gain"], 0, 1), img)
     return img, h
-img, mort, d = brick_field(512, 2.0, 4, (156, 124, 105), var=0.4)
-save_normal("brick_clean_n", np.where(mort, PLT["h_joint"], PLT["h_brick"] + 0.06*np.clip(d/2.0 - 0.5, 0, 1)) + 0.04*pnoise(24, 512, 0.4, kmin=40.0), PLT["slope_gain"])   # gap #12: bare bond (chimney brick_red)
-# gap #12: lime residue = sharp-edged sheets lying ON the brick (height above the brick face, lit lip, contact shadow on the brick
-# around them), not soft grey stains embedded in the bond (M11: smoothstep 0.52-0.62 and a height below the joint relief)
+# t30u: darker wet ochre-red body, yellow-brown mortar, larger torn damp lime scabs on a brick base.
+# WALL_K for brick is identity — colour is the recipe, not the old salmon recorrection (gain 0.62).
+nB = brick_px(2.0)   # 576
+img, mort, d, hb = brick_field(nB, 2.0, 4)
+save_normal("brick_clean_n", hb, 5.2, res=1024)   # bare bond; also used by chimney brick_red (albedo remains 32x8)
+# gap #12: lime residue = sheets ON the brick. t30u v3: torn / frayed / cracked dirty grey-white film (color kept from v2).
 bare = img.copy()
-lf = pnoise(23, 512, 1.9, kmin=1.5) + 0.06*pnoise(25, 512, 1.0, kmin=12.0); lime = lf > np.quantile(lf, PLT["residue_thr"])
-lime = ndimage.binary_opening(np.tile(lime, (3, 3)), iterations=2)[512:1024, 512:1024]
-grain = pnoise(24, 512, 0.4, kmin=40.0)
-lt = col((182, 172, 160))[None, None]*(0.94 + 0.12*pnoise(26, 512, 1.4, kmin=4.0))[..., None]
-img, hh = layered(~lime, d, grain, lt, img, mort)
-s_ = sm(pnoise(15, 512, 1.6, kx=1.0, ky=6.0, kmin=3.0), 0.55, 0.95); img = img*(1 - 0.4*s_[..., None]) + col((60, 50, 44))*0.4*s_[..., None]
+lf = 0.80*pnoise(23, nB, 2.3, kmin=1.0) + 0.20*pnoise(25, nB, 1.4, kmin=4.0)
+lime = lf > np.quantile(lf, PLT["residue_thr"])
+# close 2 (v2 used 4, which rounded scabs into stickers) then tear edges of those islands
+lime = ndimage.binary_closing(np.tile(lime, (3, 3)), iterations=2)[nB:2*nB, nB:2*nB]
+lime = ndimage.binary_opening(np.tile(lime, (3, 3)), iterations=1)[nB:2*nB, nB:2*nB]
+lime, lcracks, lholes = tear_lime(lime, 29, px=4.4)
+grain = pnoise(24, nB, 0.4, kmin=40.0)
+lt = col((138, 132, 120))[None, None]*(0.88 + 0.14*pnoise(26, nB, 1.6, kmin=3.0) - 0.12*pnoise(27, nB, 2.0, kmin=2.0))[..., None]
+damp = sm(pnoise(28, nB, 1.8, kmin=2.0), 0.48, 0.90); lt = lt*(1 - 0.20*damp[..., None])
+gst = sm(pnoise(30, nB, 1.7, kx=1.0, ky=6.0, kmin=3.0), 0.55, 0.95)
+lt = lt*(1 - 0.16*gst[..., None]) + col((84, 78, 68))*0.16*gst[..., None]
+# hairline cracks and pinholes in the lime body (albedo)
+lt = np.where(lcracks[..., None], lt*0.62 + col((78, 72, 64))*0.18, lt)
+lt = np.where(lholes[..., None], lt*0.55, lt)
+img, hh = layered(~lime, d, grain, lt, img, mort, brick_h=hb)
+hh = np.where(lime & lcracks, hh - 0.18, hh)
+hh = np.where(lime & lholes, hb * 0.85, hh)
+# extra dark wet fringe at the torn lime edge — damp but matte, not a glossy lip
+din = pdist(~lime); rim = (~lime) & (din < 4.0)
+img = np.where(rim[..., None], img*(0.74 + 0.12*(din/4.0)[..., None]), img)
+s_ = sm(pnoise(15, nB, 1.7, kx=1.0, ky=6.0, kmin=2.5), 0.58, 0.95); img = img*(1 - 0.12*s_[..., None]) + col((44, 38, 34))*0.12*s_[..., None]
 save("brick", img)
-bare = bare*(1 - 0.4*s_[..., None]) + col((60, 50, 44))*0.4*s_[..., None]; save("brick_bare", bare)   # gap #12: brick seen through the skin holes
-save_normal("brick_n", hh, PLT["slope_gain"], res=512)
+bare = bare*(1 - 0.12*s_[..., None]) + col((44, 38, 34))*0.12*s_[..., None]; save("brick_bare", bare)
+save_normal("brick_n", hh, 5.2, res=1024)
+# roughness: matte brick / mortar / lime; wet rims slightly less rough but never glazed
+rb = 0.93 + 0.05*pnoise(32, nB, 0.6, kmin=16.0) + 0.03*pnoise(33, nB, 1.3, kmin=5.0)
+rb = np.where(mort, np.clip(rb - 0.02, 0.86, 0.99), np.clip(rb, 0.90, 0.99))
+rb = np.where(lime, np.clip(0.91 + 0.06*pnoise(34, nB, 0.8, kmin=14.0) - 0.04*damp, 0.84, 0.99), rb)
+rb = np.where(rim, np.clip(rb - 0.06, 0.80, 0.96), rb)   # damp rim, still rough
+save_rough("brick_r", rb, res=1024)
+save_rough("brick_bare_r", np.clip(0.93 + 0.05*pnoise(32, nB, 0.6, kmin=16.0), 0.90, 0.99), res=1024)
 # ---------------- plaster (M10): 1024 px over 4 m. Weathered lime render with large spalls exposing salmon brick (true scale) and a
 # dark rim at the break, vertical runoff streaks, damp clouds. Tones (ref zones, compare/mat/wall_map.md):
 #   A cream (iso W gable / fs W4 upper)            plaster_d  cream, heavy spalls (fs W4 / lw NW gable: big brick-showing areas)
 #   B grey-beige half-timber infill (lw row)       C warm tan infill (iso east row)
-def plaster(name, base, seed, cover, dirt=0.3, streaks=0.45, n=1024, tile=4.0):
+def plaster(name, base, seed, cover, dirt=0.3, streaks=0.45, n=1152, tile=4.0):
+    """cover = fraction of the map that is EXPOSED BRICK. Lime is a dirty wet film with frayed edges."""
     tone = pnoise(seed, n, 2.4, kmin=1.0); mott = pnoise(seed + 1, n, 1.6, kmin=3.0); grain = pnoise(seed + 2, n, 0.4, kmin=40.0)
-    lum = 1.0 + 0.12*(tone - 0.5) + 0.08*(mott - 0.5) + 0.06*(grain - 0.5)
+    lum = 1.0 + 0.10*(tone - 0.5) + 0.08*(mott - 0.5) + 0.05*(grain - 0.5)
     img = col(base)[None, None]*lum[..., None]
     g = sm(pnoise(seed + 3, n, 1.7, kx=1.0, ky=7.0, kmin=4.0), 0.5, 0.95)
-    img = img*(1 - streaks*g[..., None]) + col((92, 84, 74))*streaks*g[..., None]                 # runoff streaks
-    dc = sm(pnoise(seed + 5, n, 2.0, kmin=1.5), 0.55, 0.9); img = img*(1 - dirt*dc[..., None])  # damp / dirt clouds
-    sp = 0.88*pnoise(seed + 6, n, 2.6, kmin=2.0) + 0.12*pnoise(seed + 7, n, 1.6, kmin=10.0)       # ragged-edged spalls
-    thr = np.quantile(sp, 1 - cover); m = sp > thr
-    br, bm, bd = brick_field(n, tile, seed + 8, (160, 124, 104))
-    br *= (0.82 + 0.2*pnoise(seed + 9, n, 1.5, kmin=3.0))[..., None]
-    img, h = layered(m, bd, grain, img, br, bm)
-    save(name, img); save_normal(name + "_n", h, PLT["slope_gain"], res=PLT["normal_res"])
+    img = img*(1 - streaks*g[..., None]) + col((64, 58, 50))*streaks*g[..., None]
+    dc = sm(pnoise(seed + 5, n, 2.0, kmin=1.5), 0.45, 0.90); img = img*(1 - dirt*dc[..., None])
+    sp = 0.78*pnoise(seed + 6, n, 2.6, kmin=1.2) + 0.22*pnoise(seed + 7, n, 1.5, kmin=6.0)
+    thr = np.quantile(sp, 1 - cover)
+    brick_m = sp > thr   # v2 polarity: high spall = exposed brick
+    lime0 = ~brick_m
+    lime_m, lcracks, lholes = tear_lime(lime0, seed + 10, px=4.4)
+    m = ~lime_m
+    br, bm, bd, bh = brick_field(n, tile, seed + 8)
+    br *= (0.88 + 0.16*pnoise(seed + 9, n, 1.5, kmin=3.0))[..., None]
+    img = np.where(lcracks[..., None], img*0.62 + col((78, 72, 64))*0.18, img)
+    img = np.where(lholes[..., None], img*0.55, img)
+    img, h = layered(m, bd, grain, img, br, bm, brick_h=bh)
+    h = np.where(lime_m & lcracks, h - 0.18, h)
+    h = np.where(lime_m & lholes, bh * 0.85, h)
+    din = pdist(m); rim = (~m) & (din < 4.0)
+    img = np.where(rim[..., None], img*(0.74 + 0.12*(din/4.0)[..., None]), img)
+    save(name, img); save_normal(name + "_n", h, 5.2, res=PLT["normal_res"])
+    damp = sm(pnoise(seed + 5, n, 2.0, kmin=1.5), 0.45, 0.90)
+    rp = 0.92 + 0.05*pnoise(seed + 15, n, 0.6, kmin=16.0)
+    rp = np.where(lime_m, np.clip(rp - 0.02*damp, 0.84, 0.99), np.clip(rp + 0.02, 0.90, 0.99))
+    rp = np.where(rim, np.clip(rp - 0.06, 0.80, 0.96), rp)
+    save_rough(name + "_r", rp, res=PLT["normal_res"])
 # gap #12: fresh broken section of the lime coat (break edges of the skin holes / residue sheets): paler, no spalls, 1 m tile
 n = 256; g1 = pnoise(541, n, 0.5, kmin=30.0); g2 = pnoise(542, n, 1.6, kmin=3.0)
-g3 = sm(pnoise(543, n, 1.8, kmin=2.0), 0.45, 0.9)   # M12b: aged warm grey-white section (not bright white), light grime
-save("plaster_edge", col(tuple(PLT["edge_rgb"]))[None, None]*(0.92 + 0.08*g1 + 0.06*g2 - 0.08*g3)[..., None])
-plaster("plaster",   (190, 181, 168), 501, 0.12)
-plaster("plaster_b", (160, 147, 134), 511, 0.18, dirt=0.2)
-plaster("plaster_c", (170, 150, 131), 521, 0.22, dirt=0.2)
-plaster("plaster_d", (202, 193, 184), 531, 0.44, dirt=0.18, streaks=0.3, n=2048, tile=8.0)   # 8 m tile (2048 px, same 256 px/m): big spalls without visible repeats
+g3 = sm(pnoise(543, n, 1.8, kmin=2.0), 0.45, 0.9)   # M12b: aged wet grey-white section, light grime
+save("plaster_edge", col(tuple(PLT["edge_rgb"]))[None, None]*(0.90 + 0.08*g1 + 0.06*g2 - 0.10*g3)[..., None])
+plaster("plaster",   (146, 140, 128), 501, 0.72, dirt=0.38, streaks=0.50)
+plaster("plaster_b", (138, 132, 120), 511, 0.70, dirt=0.34, streaks=0.48)
+plaster("plaster_c", (142, 134, 122), 521, 0.68, dirt=0.34, streaks=0.48)
+plaster("plaster_d", (150, 144, 132), 531, 0.78, dirt=0.32, streaks=0.44, n=2304, tile=8.0)
 # ---------------- timber (M10): weathered grey-brown oak, ref lw row / iso (82,77,71)-(115,106,97): lighter + greyer than before
 n = 512; gr = pnoise(8, n, 1.2, kx=10.0, ky=1.0, kmin=2.0); fine = pnoise(9, n, 0.6, kx=12.0, ky=1.0, kmin=10.0)
 img = col((78, 68, 58))*(0.7 + 0.3*gr[..., None] + 0.14*fine[..., None])
@@ -309,9 +472,9 @@ D = 512; v = (1 - np.arange(D)/(D - 1))[:, None].repeat(D, 1)   # v = 1 at the t
 st_ = pnoise(30, D, 1.5, kx=1.0, ky=9.0, kmin=2.0)                  # periodic in u (decals tile horizontally)
 a = sm(st_, 0.3, 0.85)*(v**1.3)*0.85 + 0.12*v**3
 save("decal_streak", col((36, 33, 29))[None, None]*(0.8 + 0.4*pnoise(31, D, 1.0, kmin=6)[..., None]), np.clip(a, 0, 0.9))
-gn = pnoise(32, D, 1.6, kx=1.0, ky=2.5, kmin=2.0); mo = sm(pnoise(33, D, 1.8, kmin=3.0), 0.62, 0.85)*(1 - v)**1.2*0.6
-a = np.clip(((1 - v)**1.4)*(0.55 + 0.45*gn) + 0.5*mo, 0, 0.92)
-c = col((60, 53, 42))*(0.8 + 0.4*gn[..., None]); c = c*(1 - mo[..., None]) + col((56, 64, 40))*mo[..., None]
+gn = pnoise(32, D, 1.6, kx=1.0, ky=2.5, kmin=2.0); mo = sm(pnoise(33, D, 1.8, kmin=3.0), 0.58, 0.85)*(1 - v)**1.15*0.7
+a = np.clip(((1 - v)**1.25)*(0.62 + 0.38*gn) + 0.55*mo, 0, 0.95)
+c = col((50, 44, 34))*(0.8 + 0.4*gn[..., None]); c = c*(1 - mo[..., None]) + col((50, 58, 34))*mo[..., None]
 save("decal_grime", c, a)
 def crack_decal(seed):
     rng = np.random.default_rng(seed); im = Image.new("L", (D, D), 0); dr = ImageDraw.Draw(im)

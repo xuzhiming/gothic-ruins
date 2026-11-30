@@ -639,3 +639,35 @@ wall2_ref_before_after.jpg,webgl_before_after.jpg}: broad grey-white old plaster
 character rather than small lime speckles. Exact patch contours differ from the 2D painted design. Cycles and actual optimized GLB agree in layout;
 WebGL's lighting is flatter/warmer. Existing timber/windows/roof and other faces unchanged. No visible z-fighting in inspected views, not a universal guarantee.
 No GitHub/repo operations, no deployment, no messages to asset management. Backup: tmp/before_m13/.
+
+
+## Transparent glass / true apertures (2026-11-23, local only)
+Approved alpha BLEND glass (.24 opacity, dielectric, roughness .09), original opaque blind panels preserved. Opened rose + 18 gable + 19 dormer wall apertures; 37 unobstructed, E4 rear dormer retained chimney obstruction explicitly recorded. Full serial run_all passed, both negatives caught, WASD 87 points / 286.7m / zero stuck or penetrations. IoU S/N .8076/.8116 (M13 .8078/.8119), W/E .7404/.7477 unchanged, top .9420 and all skyline arrays unchanged; footprint .8521 (was .8514). Optimized GLB 4,917,564B, 168,099 tris. Source web code and publishing repository untouched; browser shading integration still pending. See docs/glass-validation.md and glass-evidence/summary.json.
+
+
+## t24u (2026-11-23 ET) — approved 8 alleys + protected rear lanes
+
+| view | baseline IoU | actual IoU | delta |
+|---|---:|---:|---:|
+| south | 0.8076 | 0.8002 | -0.0074 |
+| north | 0.8116 | 0.7967 | -0.0149 |
+| west | 0.7404 | 0.7356 | -0.0048 |
+| east | 0.7477 | 0.7434 | -0.0043 |
+| top | 0.9420 | 0.9136 | -0.0284 |
+
+Measured fresh baseline/new saved Blend, same0.1m/px calibration. Top footprint .8521→.8240; outline1.186→1.723m. Main plinth widened±31.35→±33.15, 8 net>=1.4m alleys, full11m house depth retained. Actual optimized GLB minimum including finish/quantization1.403997m. Detailed geometry, full-window and negative evidence: docs/superpowers/t24u-validation.md. No calibration, original textures or runtime JS/HTML changes; no deployment.
+
+## t30u Scheme A (2026-11-30, wall-texture refit + residue retune; no layout/geometry rebuild)
+Local only; no push/deploy; reference image not added to any public repo. `SKIP_WEB_TEST=1 FAST=1` (no local browser walk, no 8 HD gallery).
+6-view silhouettes (`compare/out/scores.json`): south IoU 0.8002 (sky 4.546 m), north IoU 0.7967 (sky 4.379 m), west IoU 0.7356 (sky 6.408 m), east IoU 0.7434 (sky 6.252 m); top IoU 0.9136, outline 1.723 m, footprint 0.824. Matches the T24 post-alley plan scores (top 0.9136 / footprint 0.824 / outline 1.723 m). Texture-led changes plus the W2/E1 GF material swap and 8–13 mm residue did not move the plan scores.
+
+## t30u Scheme A v2 (2026-11-30, color/texture retune against refs-t30; no geometry)
+Local only; no push/deploy. `SKIP_WEB_TEST=1 FAST=1`.
+6-view silhouettes: south IoU 0.8002 (sky 4.546 m), north IoU 0.7967 (sky 4.379 m), west IoU 0.7356 (sky 6.408 m), east IoU 0.7434 (sky 6.252 m); top IoU 0.9136, outline 1.723 m, footprint 0.824. Unchanged vs T24 post-alley / t27u / Scheme A v1.
+
+## t30u Scheme A v3 (2026-11-30, 05:26 ET; t31u 不能太光滑 — relief / roughness / torn lime)
+Local only; no push/deploy. `SKIP_WEB_TEST=1 FAST=1`. Texture / normal / roughness / mask only (Scheme A). skin_r=0.015, residue thick [0.008, 0.013], per_m2=0.13 unchanged. No M13 UV/phase, no layout/alley/glass/door/fly, no props, no Scheme B meshes.
+6-view silhouettes: south IoU 0.8002 (sky 4.546 m), north IoU 0.7967 (sky 4.379 m), west IoU 0.7356 (sky 6.408 m), east IoU 0.7434 (sky 6.252 m); top IoU 0.9136, outline 1.723 m, footprint 0.824. Unchanged vs T24 post-alley / t27u / A v1 / v2.
+Alley opt min 1.403997157 m, raw min 1.406288 m, 6 guards. Circulation 98 + both negatives. Doors 12/12. Windows 365=360+5 (235 transparent, 125 missing, Glass 5516 + Glass_blind 440). M13 3/3. spaces.json sha256 78984baf9b80b1c19f532a60f658018892e70c067946710f33f280bf6470f78d unchanged.
+building.glb 59,228,904 bytes sha256 11af0ee66f05ff7985dc44f6e0db66b5efc8bf3c22d0d3c400066840c490f6d6; web/building_opt.glb 7,081,716 bytes sha256 f2eabdf67664c8f9cf670fe9c9e86a4cef032f1324f37c6ca36b7574a68d32ef (size up vs v2 from 1024 px normals + roughness maps).
+Stills: /workspace/gothic/t30u-evidence/v3/compare/ (contact schemeA_v2_vs_v3_contact.jpg).

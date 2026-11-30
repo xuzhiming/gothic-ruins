@@ -34,7 +34,8 @@ TABLE = [
       cross=[(0.50, 4.5)], dormers=[], rear_dormers=[0.5], chimneys=[(0.93, 0.85)], win=[2, 3, 3], win_w=0.9, rear_win=3,
       door=0.45, door_kind="round", gf_arch=False, shop=False, holes=0.15, patches=0, pentice=False,
       src="plan 104 px; west elev. house 2: eave ~0.8 m lower, highest ridge rise (5.1 m), 3 windows, round-arched door, chimney at S end; iso: big street gable"),
- dict(id="W2", tone="A", w_px=92, eave_dz=0.2, pitch=37, gf="stone", upper="plaster", timber="x", jetty=0.45, setback=0.0,
+ # t30u Scheme A: W2/E1 ground floors converted from ashlar to brick + peeling lime (same language as other brick GFs).
+dict(id="W2", tone="A", w_px=92, eave_dz=0.2, pitch=37, gf="brick", upper="plaster", timber="x", jetty=0.45, setback=0.0,
       cross=[(0.50, 3.8)], dormers=[], rear_dormers=[0.3, 0.7], chimneys=[(0.08, 0.82)], win=[2, 3, 3], win_w=0.9, rear_win=3,
       door=0.5, door_kind="round", gf_arch=False, shop=False, holes=0.10, patches=0, pentice=True,
       src="plan 92 px, big chimney at the N party wall; west elev. house 3: X-braced half-timber, 2 rear dormers; iso: deep jetty"),
@@ -51,7 +52,7 @@ TABLE = [
       cross=[(0.50, 3.4)], dormers=[], rear_dormers=[0.5], chimneys=[(0.05, 0.85)], win=[3, 3, 3], win_w=0.95, rear_win=3,
       door=0.4, door_kind="flat", gf_arch=False, shop=False, holes=0.12, patches=0, pentice=True,
       src="plan 119 px, chimney at the N end (rear); east elev. house 5 (north): half-timber, 3 windows, dormer"),
- dict(id="E1", tone="B", w_px=96, eave_dz=-0.5, pitch=30, gf="stone", upper="plaster", timber="braced", jetty=0.45, setback=0.3,
+ dict(id="E1", tone="B", w_px=96, eave_dz=-0.5, pitch=30, gf="brick", upper="plaster", timber="braced", jetty=0.45, setback=0.3,
       cross=[], dormers=[0.5], rear_dormers=[0.5], chimneys=[(0.10, 0.90)], win=[2, 3, 3], win_w=0.85, rear_win=3,
       door=0.5, door_kind="round", gf_arch=False, shop=False, holes=0.20, patches=0, pentice=False,
       src="plan 96 px; east elev. house 4: big roof hole, brick infill, lower eave"),

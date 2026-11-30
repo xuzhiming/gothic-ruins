@@ -1,3 +1,11 @@
+# Handoff
+
+## Current production asset
+
+`web/building_opt.glb` — 7,081,716 bytes, sha256 `f2eabdf67664c8f9cf670fe9c9e86a4cef032f1324f37c6ca36b7574a68d32ef`.
+
+This is the file the live site loads. Exterior-wall textures are baked into it. The repo `tex/` directory is not part of this update. Do not add design references, `refs-t30/`, comparison stills, `building.blend`, or the raw `building.glb`.
+
 # t22 local asset-only handoff — NOT a deployed website
 Only merge the asset/source changes deliberately. Do not overwrite cloud T-3 web runtime with local web files. Production 8bca20e was not browser-verified here.
 
