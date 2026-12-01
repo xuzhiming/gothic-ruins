@@ -1012,11 +1012,14 @@ def house(h, fr, D, street, ext_v0=False, ext_v1=False, seed=0):
     half_door = HS["door_w"] / 2
     build_plinth(SC, G + "_Plinth", fr.M, PZ, W, (dv - half_door, dv + half_door), clearances)
     if RU:
-        end = None
-        if ext_v1 or (h["row"] in ("W", "E") and AC.get("enabled")):
-            end_openings = [dict(op, s=op["s"] + HT) for op in windows_row(D - 2*HT, 2)] if ext_v1 else []
-            end = (D - HT, end_openings, clearances[1] or 0.0)
-        add_house_ivy(SC, hid, fr.M, PZ, W, SH, front_openings, end)
+        ends = {}
+        for i, exposed in enumerate((ext_v0, ext_v1)):
+            if h.get("rubble_end") == f"v{i}":
+                continue
+            if exposed or (h["row"] in ("W", "E") and AC.get("enabled")):
+                openings = [dict(op, s=op["s"] + HT) for op in windows_row(D - 2*HT, 2)] if exposed else []
+                ends[i] = (D - HT, openings, clearances[i] or 0.0)
+        add_house_ivy(SC, hid, fr.M, PZ, W, SH, front_openings, ends, RU["seed"])
     return ze, zr_
 
 hx0, hx1 = HS["row_x"]; ry0, ry1 = HS["row_y"]; Dh = hx1 - hx0
@@ -1171,15 +1174,15 @@ for m in list(bpy.data.meshes): bpy.data.meshes.remove(m)
 MATS = {}
 MPROPS = {"ivy_leaf": (0.52, 0.0), "ivy_stem": (0.86, 0.0),
           "plinth_stone": (0.80, 0.0), "plinth_moss": (0.88, 0.0), "plinth_mortar": (0.96, 0.0),
-          "brick_red": (0.9, 0.0), "brick_bare": (0.9, 0.0), "plaster_edge": (0.92, 0.0), "stair": (0.9, 0.0), "stair_riser": (0.92, 0.0), "stair_side": (0.9, 0.0), "stone": (0.85, 0.0), "rubble": (0.95, 0.0), "slate": (0.6, 0.0), "brick": (0.9, 0.0), "plaster": (0.92, 0.0), "plaster_b": (0.92, 0.0), "plaster_c": (0.92, 0.0), "plaster_d": (0.92, 0.0), "timber": (0.8, 0.0), "wframe": (0.75, 0.0),
+          "brick_red": (0.9, 0.0), "brick_bare": (0.9, 0.0), "plaster_edge": (0.92, 0.0), "stair": (0.9, 0.0), "stair_riser": (0.92, 0.0), "stair_side": (0.9, 0.0), "stone": (0.85, 0.0), "rubble": (0.95, 0.0), "slate": (0.84, 0.0), "brick": (0.9, 0.0), "plaster": (0.92, 0.0), "plaster_b": (0.92, 0.0), "plaster_c": (0.92, 0.0), "plaster_d": (0.92, 0.0), "timber": (0.8, 0.0), "wframe": (0.75, 0.0),
           "cobble": (0.9, 0.0), "iron": (0.62, 0.55), "glass": (0.09, 0.0), "glass_blind": (0.3, 0.2), "soil": (1.0, 0.0), "stone_moss": (0.92, 0.0), "rubble_moss": (0.97, 0.0),
           "decal_streak": (0.95, 0.0), "decal_grime": (0.97, 0.0), "decal_crack": (0.95, 0.0), "decal_lath": (0.9, 0.0)}
 NMAP = {"plinth_stone": "plinth_n", "plinth_moss": "plinth_n", "stone": "stone_n", "stone_moss": "stone_n", "slate": "slate_n", "brick": "brick_n", "brick_red": "brick_clean_n", "brick_bare": "brick_bare_n", "cobble": "cobble_n",
         "stair": "stair_n", "stair_riser": "stair_riser_n", "stair_side": "stair_side_n", "rubble": "rubble_n", "rubble_moss": "rubble_n", "soil": "soil_n",
         "plaster": "plaster_n", "plaster_b": "plaster_b_n", "plaster_c": "plaster_c_n", "plaster_d": "plaster_d_n"}   # M10: spall relief
-WALL_ROUGHNESS = {"stone", "stone_moss", "rubble", "rubble_moss", "brick", "brick_bare",
+ROUGHNESS_MAPS = {"slate", "stone", "stone_moss", "rubble", "rubble_moss", "brick", "brick_bare",
                   "plaster", "plaster_b", "plaster_c", "plaster_d"}
-NSTR = {"plinth_stone": 1.0, "plinth_moss": 1.0, "slate": 0.9, "cobble": 1.0, "stair": 0.9, "soil": 1.0}; NSTR.update({k: v for k, v in PLY["nstr"].items()})   # gap #12: stronger lime/brick relief
+NSTR = {"plinth_stone": 1.0, "plinth_moss": 1.0, "slate": 1.0, "cobble": 1.0, "stair": 0.9, "soil": 1.0}; NSTR.update({k: v for k, v in PLY["nstr"].items()})   # gap #12: stronger lime/brick relief
 def material(name):
     if name in MATS: return MATS[name]
     m = bpy.data.materials.new(name.capitalize()); m.use_nodes = True
@@ -1197,7 +1200,7 @@ def material(name):
         bsdf.inputs["Transmission Weight"].default_value = 0.0
         m.use_transparent_shadow = True
     rough_path = os.path.join(ROOT, "tex", name + "_r.png")
-    if name in WALL_ROUGHNESS and os.path.exists(rough_path):
+    if name in ROUGHNESS_MAPS and os.path.exists(rough_path):
         rough_image = bpy.data.images.load(rough_path, check_existing=True)
         rough_image.colorspace_settings.name = "Non-Color"
         rough_tex = nt.nodes.new("ShaderNodeTexImage")

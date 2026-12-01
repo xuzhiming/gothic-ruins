@@ -77,7 +77,7 @@ def vine_strip(bucket, nodes, start_radius):
     bucket.face(rings[-1])
 
 
-def grow(scene, position, spec, wall_width, wall_height, openings, ledge, seed):
+def grow(scene, position, spec, wall_width, wall_height, openings, ledge, seed, *, irregular=False):
     root, height, spread = spec
     if root < 0:
         root += wall_width
@@ -103,11 +103,13 @@ def grow(scene, position, spec, wall_width, wall_height, openings, ledge, seed):
 
     lean = rng.uniform(-0.24, 0.24)
     zig = rng.uniform(0.8, 1.4)
+    amplitude = rng.uniform(0.075, 0.22) if irregular else 0.085
+    bias = rng.uniform(0.26, 0.74) if irregular else None
     stalk = []
     count = max(8, round(height/0.10))
     for i in range(count + 1):
         t = i/count
-        s = root + lean*t + 0.085*math.sin(t*zig*10)*math.sin(t*2.9)
+        s = root + lean*t + amplitude*math.sin(t*zig*10)*math.sin(t*2.9)
         z = 0.008 + height*t
         if not clear(s, z, 0):
             break
@@ -115,7 +117,8 @@ def grow(scene, position, spec, wall_width, wall_height, openings, ledge, seed):
     vine_strip(stem, [position(s, z, stand_off(z)) for s, z in stalk], 0.018)
 
     for i, (s, z) in enumerate(stalk[1:], 1):
-        turn = -1 if i % 2 else 1
+        left = rng.random() < bias if bias is not None else i % 2
+        turn = -1 if left else 1
         leaf(s, z, turn*rng.uniform(0.45, 2.30), rng.uniform(0.09, 0.17), i > 0.80*count)
         if i % 2 and i % 5:
             continue
@@ -138,12 +141,50 @@ def grow(scene, position, spec, wall_width, wall_height, openings, ledge, seed):
         vine_strip(stem, shoot, 0.007)
 
 
-def add_house_ivy(scene, house, frame, z, width, height, front_openings, end=None):
-    if house not in STREET_PATCHES:
-        return
-    grow(scene, lambda s, h, d: frame(-d, s, z+h), STREET_PATCHES[house],
-         width, height, front_openings, 0.105, f"{house}:ivy:street")
-    if end is not None and house in CORNER_RETURNS:
-        length, openings, projection = end
-        grow(scene, lambda s, h, d: frame(s, width+d, z+h), CORNER_RETURNS[house],
-             length, height, openings, projection, f"{house}:ivy:end")
+def scatter_specs(width, openings, fixed, count, rng, *, start=0.30):
+    """Sample spaced root positions where the vine has a clear climb from the paving."""
+    occupied = [(s if s >= 0 else width + s, spread) for s, _, spread in fixed]
+    results = []
+    for _ in range(count):
+        low, high, narrow, wide = rng.choices(
+            ((0.64, 1.13, 0.52, 1.08), (1.23, 2.30, 0.52, 0.93), (2.42, 2.97, 0.58, 1.14)),
+            weights=(3, 5, 3),
+        )[0]
+        height, spread = rng.uniform(low, high), rng.uniform(narrow, wide)
+        for _ in range(40):
+            root = rng.uniform(start, width - 0.30)
+            if any(abs(root - s) < max(1.6, 0.30 + spread + prev_spread)
+                   for s, prev_spread in occupied):
+                continue
+            # Predict clearance for the wandering main stem. The geometry pass also
+            # checks branch and leaf clearance, including around adjacent openings.
+            if any(height >= op.get("sill", 0) - 0.18
+                   and abs(root - op["s"]) < op["w"]/2 + 0.42 for op in openings):
+                continue
+            results.append((root, height, spread))
+            occupied.append((root, spread))
+            break
+    return results
+
+
+def add_house_ivy(scene, house, frame, z, width, height, front_openings, ends, base_seed):
+    def plant(face, position, wall_width, openings, fixed, count, ledge, *, start=0.30):
+        if fixed:
+            grow(scene, position, fixed, wall_width, height, openings, ledge(fixed[0]),
+                 f"{house}:ivy:{face}")
+        rng = random.Random(f"{base_seed}:{house}:ivy:{face}")
+        desired = count(rng)
+        for i, spec in enumerate(scatter_specs(wall_width, openings, (fixed,) if fixed else (),
+                                               desired, rng, start=start)):
+            grow(scene, position, spec, wall_width, height, openings, ledge(spec[0]),
+                 f"{base_seed}:{house}:ivy:{face}:{i}", irregular=True)
+
+    plant("street", lambda s, h, d: frame(-d, s, z+h), width, front_openings,
+          STREET_PATCHES.get(house), lambda rng: 1 + int(rng.random() < 0.43), lambda _: 0.105)
+    for index, (length, openings, projection) in ends.items():
+        face = "end" if index else "opposite_end"
+        fixed = CORNER_RETURNS.get(house) if index else None
+        v, sign = (width, 1) if index else (0, -1)
+        plant(face, lambda s, h, d: frame(s, v + sign*d, z+h), length, openings,
+              fixed, lambda rng: int(rng.random() < 0.51),
+              lambda s: projection if s < 1.48 else 0.0, start=0.62)

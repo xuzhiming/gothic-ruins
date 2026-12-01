@@ -2,9 +2,13 @@
 
 ## Local ivy and house fractures
 
-`src/wall_ivy.py` places seeded climbing ivy outside door and window clearances. The two ivy meshes are exported as decor. `src/house_fractures.py` defines two connected gable and roof losses, on W4 and E0. The masonry core is exposed along the stepped break. The added roof losses use their own random stream.
+`src/wall_ivy.py` uses `ruin.seed` to scatter ivy on street and exposed side walls with spacing and opening clearances. The two ivy meshes are exported as decor. `src/house_fractures.py` defines two connected gable and roof losses, on W4 and E0. The masonry core is exposed along the stepped break. The added roof losses use their own random stream.
 
 The Blender circulation, alley and glazing audits passed. The optimized GLB loaded in Chrome and the W23 alley walk passed. The ivy atlas and stem texture can be regenerated with `src/make_textures.py`.
+
+## Weathered slate
+
+`src/make_textures.py` generates the slate colour, normal and roughness textures from the same staggered tile layout. Weathering follows the laps and chipped lower corners. Blender and the web GLB use the roughness map.
 
 ## Local house plinth remodel
 

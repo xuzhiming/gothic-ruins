@@ -205,24 +205,78 @@ img, mort, h = rubble(); save("rubble", img); save_normal("rubble_n", h, 5.0, re
 save_rough("rubble_r", np.clip(0.90 + 0.08*pnoise(44, 512, 0.6, kmin=16.0) + 0.04*pnoise(45, 512, 1.2, kmin=5.0), 0.86, 0.99), res=1024)
 save_rough("rubble_moss_r", np.clip(0.92 + 0.06*pnoise(44, 512, 0.6, kmin=16.0), 0.88, 0.99), res=1024)
 save("rubble_moss", moss_layer(img, 512, 41, 0.62, joints=mort.astype(float)))
-# ---------------- slate (gap #7: blue-grey, 0.25 m courses x 0.5 m slates, light lower edges + shadow line, per-slate variation,
-# lichen + lost slates kept): 1024 px over 2 m. UVs are slope-aligned (build.py roof_slope): image rows = courses parallel to the eave.
-def slate(seed=3):
-    n = 1024; rows, cols = 8, 4; rh = n//rows; bid, mort, d = blocks(n, rows, cols, 3, seed); pb = per_block(bid, seed + 1, 5)
-    y = (np.arange(n) % rh)[:, None].repeat(n, 1).astype(float)          # 0 at the top of a course (under the next course's edge)
-    base = col((96, 103, 113))*(0.82 + 0.3*pb[..., :1]) + (pb[..., 1:4] - 0.5)*0.035
-    img = base*(0.86 + 0.18*pnoise(seed + 2, n, 1.8, kmin=2.0)[..., None] + 0.06*pnoise(seed + 3, n, 0.3, kmin=50)[..., None])
-    img *= (0.9 + 0.1*np.clip(d/6, 0, 1))[..., None]
-    edge = sm(y, rh - 7, rh - 1); img = img*(1 - 0.35*edge[..., None]) + col((150, 156, 164))*0.35*edge[..., None]   # worn lower edge
-    shad = 1 - sm(y, 0, 9); img *= (1 - 0.4*shad)[..., None]                                                         # shadow under the edge above
-    rust = sm(pnoise(seed + 5, n, 1.4, kmin=6.0), 0.78, 0.92)*(pb[..., 4] > 0.6); img = img*(1 - 0.4*rust[..., None]) + col((120, 100, 78))*0.4*rust[..., None]
-    lich = sm(pnoise(seed + 4, n, 1.2, kmin=10.0), 0.8, 0.92)*(pb[..., 2] > 0.4)
-    img = img*(1 - 0.55*lich[..., None]) + col((150, 150, 118))*0.55*lich[..., None]
-    broken = pb[..., 3] < 0.025; img = np.where(broken[..., None], col((40, 40, 43))*(0.8 + 0.4*pb[..., :1]), img)   # lost slates
-    img[mort] = col((36, 38, 42))
-    h = (y/rh)*0.8 + 0.2*np.clip(d/4, 0, 1); h[mort] = 0; h[broken] = 0.1
-    return img, h
-img, h = slate(); save("slate", img); save_normal("slate_n", h, 4.0)
+# Slate running bond: 0.25 m courses and 0.50 m slates over a 2 m tile.
+# The roof UVs follow the slope, with image y increasing towards the eave.
+def slate(seed=3, n=1024):
+    rows, cols = 8, 4
+    rh, tw = n//rows, n//cols
+    rng = np.random.default_rng(seed)
+    grit = pnoise(611, n, 0.65, kmin=38)
+    cleft = pnoise(612, n, 1.4, kx=3.5, kmin=13)
+    edge_wear = pnoise(613, n, 1.3, kmin=10)
+    x = (np.arange(n)[None, :] + 7*(edge_wear - 0.5)) % n
+    y = (np.arange(n)[:, None] + 10*(pnoise(614, n, 1.8, kmin=6) - 0.5)) % n
+    row = (y//rh).astype(int)
+    x = (x + (row % 2)*tw/2 + rng.uniform(-0.14, 0.14, rows)[row]*tw) % n
+    column = (x//tw).astype(int)
+    tile_x, tile_y = x % tw, y % rh
+    variation = per_block(row*cols + column, seed + 1, 5)
+
+    # Sparse fissures start at a tile edge and sometimes fork across the cleft.
+    marks = Image.new("L", (n, n))
+    draw = ImageDraw.Draw(marks)
+    for i in range(rows):
+        for j in range(cols):
+            if rng.random() > 0.43:
+                continue
+            side = 1 if rng.random() < 0.5 else -1
+            sx, sy = j*tw + (3 if side > 0 else tw - 4), i*rh + int(rng.integers(24, rh - 12))
+            line = [(sx, sy)]
+            for k in range(1, int(rng.integers(3, 6))):
+                sy = int(np.clip(sy + rng.integers(-12, 13), i*rh + 5, (i + 1)*rh - 5))
+                line.append((sx + side*k*int(rng.integers(11, 17)), sy))
+            draw.line(line, fill=230, width=2)
+            mx, my = line[2]
+            draw.line([(mx, my), (mx + side*12, my - 8), (mx + side*23, my - 10)],
+                      fill=128, width=1)
+    scratches = np.asarray(marks, float)[row*rh + tile_y.astype(int), column*tw + tile_x.astype(int)] / 255
+
+    side_dist = np.minimum(tile_x, tw - tile_x)
+    lower_dist = rh - tile_y
+    chipped = (variation[..., 4] < 0.34) * (2 + 19*sm(-edge_wear, -0.64, -0.17))
+    chipped *= (1 - sm(side_dist, 4.0, 33.0))
+    lower_edge = lower_dist - chipped
+    joint = (side_dist < 2 + 2*edge_wear) | (tile_y < 3) | (lower_edge < 1.7)
+    lost = (variation[..., 3] < 0.023) & (tile_y > 0.26*rh + 14*edge_wear)
+    underlay = joint | lost
+
+    cloud = pnoise(615, n, 1.8, kmin=3)
+    runoff = sm(pnoise(616, n, 1.5, ky=7, kmin=4), 0.57, 0.91)
+    damp = sm(cloud + 0.14*runoff + 0.14*(1 - sm(tile_y, 4, 31)), 0.53, 0.92)
+    edge = (1 - sm(lower_edge, 2, 12))*(0.32 + 0.68*edge_wear)
+    pale = sm(pnoise(617, n, 0.95, kmin=11) + 0.19*grit + 0.15*damp, 0.76, 1.01)
+    moss = sm(pnoise(618, n, 1.75, kmin=4) + 0.16*damp + 0.17*edge, 0.72, 0.95)
+    wash = (1 - sm(tile_y, 1, 18)) * (0.55 + 0.45*cloud)
+    tint = col((83, 91, 101))*(0.73 + 0.46*variation[..., :1])
+    tint = tint*(1 - 0.38*variation[..., 1:2]) + col((100, 90, 76))*0.38*variation[..., 1:2]
+    tone = 0.75 + 0.23*cloud + 0.19*grit + 0.19*cleft - 0.22*damp - 0.18*wash
+    img = tint*tone[..., None] + col((34, 32, 26))*edge[..., None]
+    img = img*(1 - 0.43*pale[..., None]) + col((141, 137, 111))*0.43*pale[..., None]
+    img = img*(1 - 0.58*moss[..., None]) + col((70, 78, 49))*0.58*moss[..., None]
+    img *= (1 - 0.39*scratches)[..., None]
+    img = np.where(underlay[..., None], col((43, 43, 41))*(0.73 + 0.37*grit[..., None]), img)
+
+    bevel = sm(side_dist, 2.5, 8.0)*sm(lower_edge, 1.5, 8.0)
+    relief = 0.36 + 0.35*(tile_y/rh) + 0.17*cleft + 0.11*grit + 0.09*variation[..., 2]
+    height = np.where(underlay, 0.025 + 0.045*grit, relief*bevel - 0.21*scratches + 0.12*pale)
+    rough = np.clip(0.82 + 0.14*grit + 0.10*pale + 0.14*moss - 0.26*damp - 0.07*runoff, 0.58, 0.99)
+    return img, height, np.where(underlay, 0.82 + 0.12*grit, rough)
+
+
+img, h, rough = slate()
+save("slate", img)
+save_normal("slate_n", h, 5.2, res=1024)
+save_rough("slate_r", rough, res=512)
 # ---------------- brick (M10): brick_red = chimney stacks, still 512 px / 2 m, 32 x 8 (unchanged).
 # t30u house brick: 576 px / 2 m, 24 courses (8.333 cm) x 8 (25 cm), ratio 3.00, wet ochre-red, yellow-brown mortar,
 # large torn damp lime scabs (~26 % by residue_thr) on a brick base. WALL_K identity (no salmon recorrection).
