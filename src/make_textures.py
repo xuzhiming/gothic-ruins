@@ -101,9 +101,8 @@ def plinth_textures(n=512):
 
 plinth_textures()
 # Opaque leaf atlas shared by the individually folded, lobed leaf meshes.
-def ivy_textures(tile=256):
+def leaf_atlas(name, palettes, tile=256):
     atlas = Image.new("RGB", (2*tile, 2*tile))
-    palettes = ((53, 79, 38), (45, 67, 42), (74, 86, 49), (83, 110, 45))
     y, x = np.mgrid[0:tile, 0:tile] / (tile - 1)
     for index, base in enumerate(palettes):
         grain = pnoise(690 + index, tile, 1.1, kmin=13)
@@ -124,7 +123,12 @@ def ivy_textures(tile=256):
                       (side*tip_x, tip_y)], (149, 161, 97, 78), 2)
         leaf.paste(veins, mask=veins.getchannel("A"))
         atlas.paste(leaf, (index % 2 * tile, (1 - index//2)*tile))
-    atlas.save(os.path.join(OUT, "ivy_leaf.png"))
+    atlas.save(os.path.join(OUT, name + ".png"))
+
+
+def ivy_textures():
+    leaf_atlas("ivy_leaf", ((53, 79, 38), (45, 67, 42), (74, 86, 49), (83, 110, 45)))
+    leaf_atlas("boston_ivy_leaf", ((54, 91, 41), (61, 79, 42), (121, 79, 45), (82, 111, 48)))
     noise = pnoise(723, 128, 1.25, ky=4, kmin=4)
     save("ivy_stem", col((84, 72, 44))*(0.66 + 0.40*noise[..., None]))
 

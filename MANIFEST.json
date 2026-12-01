@@ -12,16 +12,16 @@
     "sha256": "ee2949fdf4d1874a9ef5559eaadb329a30e9f9d2ca5718035ae72e4b3e8cf78c"
   },
   "build.py": {
-    "bytes": 96904,
-    "sha256": "6a3796777954f5097101eedb2f000a930b55a5c2d2583222d8a71fcb4dee4722"
+    "bytes": 98787,
+    "sha256": "825dd014c76809f510716e3d5eea23ce1badea8c46f3fffd2fc360f7679ea3ce"
   },
   "spaces.json": {
     "bytes": 46285,
     "sha256": "8ee9ca16c8326bf15d8d289abb07b7a807dc707b49bd156d022d31f59384396e"
   },
   "HANDOFF.md": {
-    "bytes": 5103,
-    "sha256": "8803bbea171ceeabcc1fcf8e7b69479a5ef9e1989844ef06340cac2a131eb80c"
+    "bytes": 5174,
+    "sha256": "e4cc3aaa771e46558ce8b268fa299eee87ec3c3accd1e66577b673a2df331c81"
   },
   "run_all.sh": {
     "bytes": 4471,
@@ -84,8 +84,8 @@
     "sha256": "fc36a03476a1ddfdd673647ce73247ac3317bee6a53793307c33959e8853a7d5"
   },
   "src/make_textures.py": {
-    "bytes": 45849,
-    "sha256": "743537cd8f793603796d6298df2e3946833a38fd43d47d36c52421baa5d821c3"
+    "bytes": 45991,
+    "sha256": "1f28d0679e660f8c3148d2b883819159b7ced6acd630da7e0738125af8a9428a"
   },
   "docs/window-audit-t22.md": {
     "bytes": 7544,
@@ -216,8 +216,8 @@
     "sha256": "5e70b8084878988155e0b3b330388b97755a047eb681a1ca61589442a818b023"
   },
   "web/building_opt.glb": {
-    "bytes": 14337432,
-    "sha256": "c28eda5b2ee875e8d4d7cfa71b4699c99e2aa630ab42b7f6a22712ed5a61bcf7"
+    "bytes": 16146516,
+    "sha256": "cc7e850b712969caa05e1872489947a2b4cdb30a45142dd8cde9fff3ac04b3fa"
   },
   "compare/mat/warm_light.json": {
     "bytes": 516,
@@ -240,8 +240,8 @@
     "sha256": "15f756b84ab77378f3503978804c3341650e70dc7c97a78b49eb66cca80e8421"
   },
   "README.md": {
-    "bytes": 12254,
-    "sha256": "64446c9667b323d3bb16cfb6b4e9679912ec9a856f5daf72909220a26efe5445"
+    "bytes": 12320,
+    "sha256": "b23adcca3d7fd0c74a9d0b3e366bef7cfc268b59b5712b1fe8bbda5bb3a9929e"
   },
   "src/house_plinth.py": {
     "bytes": 5519,
@@ -264,8 +264,8 @@
     "sha256": "4b40b8aea2b72d0c36cb25855d4418fa7b427daddcdb461fc4f5dfb6013a94b3"
   },
   "src/wall_ivy.py": {
-    "bytes": 8064,
-    "sha256": "1964fa6e20d72c842349effb40019d04d09167199dc6f08b090b21b206cf5a3e"
+    "bytes": 9155,
+    "sha256": "d888a5b887c6bea4e2b2fa675761564e7d34e7642c706edcab45ff8824471d07"
   },
   "src/house_fractures.py": {
     "bytes": 1357,
@@ -290,5 +290,9 @@
   "tex/slate_r.png": {
     "bytes": 168662,
     "sha256": "2a7efdd367af36f56539aacd667ae21c9ae8e6d86867e53a23c5aa5df216592d"
+  },
+  "tex/boston_ivy_leaf.png": {
+    "bytes": 316553,
+    "sha256": "aa0b79ca2352b12fe881473488540847d390ffffdc5c504e0137ea3f249f5089"
   }
 }

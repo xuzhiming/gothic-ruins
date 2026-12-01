@@ -16,7 +16,7 @@ import window_apertures as WA; WA.RECORDS.clear()
 from alley_layout import row_layout, partition_v, alley_routes, guard_boxes, ground_window_centers, preserve_window_damage
 from timber_rails import timber_rail_segments
 from house_plinth import build_plinth
-from wall_ivy import add_house_ivy
+from wall_ivy import add_house_ivy, grow_boston_ivy
 from house_fractures import BROKEN_ENDS, gable_outline, roof_cells
 from geom import *
 from mathutils import Vector
@@ -289,6 +289,12 @@ pinnacle(cfr, 0, yF, C["facade_apex"] - 0.2, 0.6, 0.8, C["facade_finial"], fin)
 for sx in (-1, 1):
     box(cs, sx*(fx - 0.55), sx*(fx + 0.65), yF - wt/2 - 1.5, yF + wt/2, ZC, NWT + 1.5)
     pinnacle(cfr, sx*(fx + 0.05), yF - wt/2 - 0.75, NWT + 1.5, 1.0, 2.2, C["facade_pinnacle_top"] - NWT - 1.5 - 2.2, fin)
+    if RU and sx < 0:
+        y_face = yF - wt/2 - 1.5
+        grow_boston_ivy(SC, (-fx - 0.65, y_face), (-fx + 0.55, y_face), (0, -1),
+                        ZC, NWT - ZC, (0.53, 3.75, 0.90), f"{RU['seed']}:cathedral:facade")
+        grow_boston_ivy(SC, (-fx - 0.65, y_face), (-fx - 0.65, yF - wt/2), (-1, 0),
+                        ZC, NWT - ZC, (0.36, 2.50, 0.58), f"{RU['seed']}:cathedral:facade-return")
 door_rec("portal", "parvis", "nave", (0, yF, ZC), (0, 1), pw, C["portal_h"] - 1.0, "ext_door",
          leaves=[add_leaf("DoorLeaf_portal_L", "portal", (-pw/2, yF, ZC), (1, 0, 0), (0, 1, 0), pw/2, C["portal_h"] - 1.02, ZC),
                  add_leaf("DoorLeaf_portal_R", "portal", (pw/2, yF, ZC), (-1, 0, 0), (0, 1, 0), pw/2, C["portal_h"] - 1.02, ZC)])
@@ -324,6 +330,18 @@ for sg, aisle in ((-1, "aisle_W"), (1, "aisle_E")):
     opsA = [lancet(bay*0.5, 1.2, 3.0, 6.4)] + [lancet(bay*(i + 0.5), 2.4, 2.6, 8.4, mull=1) for i in range(1, NB)]
     wall(cs, (xo, yF), (xo, yB), ZC, AWT, wt, opsA, glass, cfr, wx=WXC(ground=True))
     beam(cfr, (xo + sg*(wt/2 + 0.1), yF, ZC + 2.4), (xo + sg*(wt/2 + 0.1), yB, ZC + 2.4), 0.25, 0.25)
+    if RU:
+        # Low runners on the aisle wall stop below its projecting string course.
+        for i, limit, spread in (((1, 1.95, 1.15), (3, 1.55, 1.40)) if sg < 0
+                                 else ((0, 1.70, 1.10), (2, 1.95, 1.35), (4, 1.25, 0.85))):
+            if i >= NB or bay <= C["buttress_w"] + 0.7:
+                continue
+            start = bayY[i] + C["buttress_w"]/2
+            end = bayY[i+1] - C["buttress_w"]/2
+            x_face = sg*(ahw + wt/2)
+            grow_boston_ivy(SC, (x_face, start), (x_face, end), (sg, 0), ZC, 2.24,
+                            ((end - start)*0.32, limit, spread),
+                            f"{RU['seed']}:cathedral:aisle:{sg}:{i}")
     nk = int((yB - yF)/2.0)
     for k in range(nk):   # eaves cornice in 2 m stones; ruin: some fallen (lying at the wall foot, decor)
         ya, yb_ = yF + (yB - yF)*k/nk, yF + (yB - yF)*(k + 1)/nk
@@ -347,6 +365,12 @@ for sg, aisle in ((-1, "aisle_W"), (1, "aisle_E")):
     for i in range(0, NB + 1):
         yy = bayY[i]; bx0, bx1 = sg*(ahw + wt/2), sg*(ahw + wt/2 + C["buttress_out"])
         box(cs, bx0, bx1, yy - C["buttress_w"]/2, yy + C["buttress_w"]/2, ZC, C["buttress_top"])
+        growth = {(-1, 1): 3.95, (-1, 3): 4.50, (1, 0): 3.05, (1, 2): 4.15, (1, NB): 2.80}.get((sg, i))
+        if RU and growth:
+            w = C["buttress_w"]
+            grow_boston_ivy(SC, (bx1, yy - w/2), (bx1, yy + w/2), (sg, 0),
+                            ZC, C["buttress_top"] - ZC, (0.45*w, growth, 0.68),
+                            f"{RU['seed']}:cathedral:buttress:{sg}:{i}")
         pinnacle(cfr, (bx0 + bx1)/2, yy, C["buttress_top"], 0.85, 1.8, C["pinnacle_h"] - 1.8, fin)
         if i >= 1:
             so, si = sg*(ahw + wt/2 + 0.2), sg*(nhw + wt/2)
@@ -380,6 +404,12 @@ for k in range(nseg + 1):   # piers (columns) at polygon vertices, outer buttres
     cyl(cs, ra*math.cos(a), cy + ra*math.sin(a), 0.62, ZC, A["amb_top"], n=8)
     rp = A["r_pier"]; e = Vector((math.cos(a), math.sin(a), 0)); tng = Vector((-math.sin(a), math.cos(a), 0))
     obox(cs, (rp*e.x, cy + rp*e.y, (ZC + C["buttress_top"])/2), e, tng, (0, 0, 1), 0.75, 0.55, (C["buttress_top"] - ZC)/2)
+    if RU and k in (1, nseg // 2, nseg - 1):
+        p0 = Vector((0, cy, 0)) + (rp + 0.75)*e - 0.55*tng
+        p1 = p0 + 1.10*tng
+        grow_boston_ivy(SC, p0.xy, p1.xy, e.xy, ZC, C["buttress_top"] - ZC,
+                        (0.50, 2.75 if k == nseg // 2 else 3.35, 0.59),
+                        f"{RU['seed']}:cathedral:apse:{k}")
     pinnacle(cfr, rp*e.x, cy + rp*e.y, C["buttress_top"], 0.8, 1.8, C["pinnacle_h"] - 1.8, fin)
     CP = C["clerestory_pinnacles"]; rc = ri + wt/2 + CP["strip_d"]/2 + 0.1   # apse clerestory pinnacles at every polygon vertex
     obox(cs, (rc*e.x, cy + rc*e.y, (C["aisle_roof_top"] - 0.8 + A["wall_top"] + 0.2)/2), e, tng, (0, 0, 1), CP["strip_d"]/2 + 0.1, CP["strip_w"]/2, (A["wall_top"] + 1.0 - C["aisle_roof_top"])/2)
@@ -1172,7 +1202,7 @@ else: print("ruin pins:", len(PINS_USED), "used,", len([p for p in PINS_USED if 
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 for m in list(bpy.data.meshes): bpy.data.meshes.remove(m)
 MATS = {}
-MPROPS = {"ivy_leaf": (0.52, 0.0), "ivy_stem": (0.86, 0.0),
+MPROPS = {"boston_ivy_leaf": (0.48, 0.0), "ivy_leaf": (0.52, 0.0), "ivy_stem": (0.86, 0.0),
           "plinth_stone": (0.80, 0.0), "plinth_moss": (0.88, 0.0), "plinth_mortar": (0.96, 0.0),
           "brick_red": (0.9, 0.0), "brick_bare": (0.9, 0.0), "plaster_edge": (0.92, 0.0), "stair": (0.9, 0.0), "stair_riser": (0.92, 0.0), "stair_side": (0.9, 0.0), "stone": (0.85, 0.0), "rubble": (0.95, 0.0), "slate": (0.84, 0.0), "brick": (0.9, 0.0), "plaster": (0.92, 0.0), "plaster_b": (0.92, 0.0), "plaster_c": (0.92, 0.0), "plaster_d": (0.92, 0.0), "timber": (0.8, 0.0), "wframe": (0.75, 0.0),
           "cobble": (0.9, 0.0), "iron": (0.62, 0.55), "glass": (0.09, 0.0), "glass_blind": (0.3, 0.2), "soil": (1.0, 0.0), "stone_moss": (0.92, 0.0), "rubble_moss": (0.97, 0.0),

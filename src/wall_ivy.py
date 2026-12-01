@@ -26,7 +26,17 @@ OUTLINE = (
 )
 
 
-def blade(bucket, position, s, z, depth, size, angle, rng, young):
+# Broader three-pointed leaves with small teeth on the margins.
+BOSTON_IVY_OUTLINE = (
+    (0, 0), (-0.27, 0.01), (-0.42, 0.12), (-0.58, 0.44),
+    (-0.46, 0.42), (-0.50, 0.52), (-0.30, 0.53), (-0.34, 0.69),
+    (-0.21, 0.75), (-0.23, 0.83), (0, 1), (0.19, 0.86),
+    (0.18, 0.78), (0.33, 0.68), (0.30, 0.54), (0.49, 0.51),
+    (0.46, 0.41), (0.60, 0.45), (0.42, 0.13), (0.26, 0.02),
+)
+
+
+def blade(bucket, position, s, z, depth, size, angle, rng, young, leaf_outline):
     width = rng.uniform(0.75, 1.00)
     tilt, curl = rng.uniform(-0.28, 0.28), rng.uniform(0.08, 0.32)
     sin_a, cos_a = math.sin(angle), math.cos(angle)
@@ -42,8 +52,8 @@ def blade(bucket, position, s, z, depth, size, angle, rng, young):
     def uv(x, y):
         return ((tone % 2 + 0.50 + 0.79*x)/2, (tone//2 + 0.05 + 0.90*y)/2)
 
-    outline = [vertex(x, y) for x, y in OUTLINE]
-    coords = [uv(x, y) for x, y in OUTLINE]
+    outline = [vertex(x, y) for x, y in leaf_outline]
+    coords = [uv(x, y) for x, y in leaf_outline]
     heart, heart_uv = vertex(0, 0.30), uv(0, 0.30)
     normal = position(s, z, 1) - position(s, z, 0)
     if (outline[0] - heart).cross(outline[1] - heart).dot(normal) < 0:
@@ -77,14 +87,14 @@ def vine_strip(bucket, nodes, start_radius):
     bucket.face(rings[-1])
 
 
-def grow(scene, position, spec, wall_width, wall_height, openings, ledge, seed, *, irregular=False):
+def grow(scene, position, spec, wall_width, wall_height, openings, ledge, seed, *, irregular=False, leaf_material="ivy_leaf", leaf_outline=OUTLINE):
     root, height, spread = spec
     if root < 0:
         root += wall_width
     height = min(height, wall_height - 0.19)
     rng = random.Random(seed)
     stem = scene.B("Ivy", "ivy_stem")
-    leaves = scene.B("Ivy", "ivy_leaf")
+    leaves = scene.B("Ivy", leaf_material)
 
     def clear(s, z, pad):
         return (pad < s < wall_width - pad and pad <= z < wall_height - pad
@@ -99,7 +109,7 @@ def grow(scene, position, spec, wall_width, wall_height, openings, ledge, seed, 
     def leaf(s, z, angle, size, young=False):
         if clear(s, z, size):
             depth = stand_off(max(0., z - size)) + rng.uniform(0.012, 0.085)
-            blade(leaves, position, s, z, depth, size, angle, rng, young)
+            blade(leaves, position, s, z, depth, size, angle, rng, young, leaf_outline)
 
     lean = rng.uniform(-0.24, 0.24)
     zig = rng.uniform(0.8, 1.4)
@@ -188,3 +198,17 @@ def add_house_ivy(scene, house, frame, z, width, height, front_openings, ends, b
         plant(face, lambda s, h, d: frame(s, v + sign*d, z+h), length, openings,
               fixed, lambda rng: int(rng.random() < 0.51),
               lambda s: projection if s < 1.48 else 0.0, start=0.62)
+
+
+def grow_boston_ivy(scene, p0, p1, normal, z0, height, spec, seed, openings=()):
+    """Place Boston ivy on an exterior wall face described by its base edge and outward normal."""
+    origin = Vector((*p0, z0))
+    edge = Vector((p1[0] - p0[0], p1[1] - p0[1], 0))
+    tangent = edge.normalized()
+    outward = Vector((*normal, 0)).normalized()
+
+    def position(s, z, depth):
+        return origin + tangent*s + outward*depth + Vector((0, 0, z))
+
+    grow(scene, position, spec, edge.length, height, openings, 0.0, seed, irregular=True,
+         leaf_material="boston_ivy_leaf", leaf_outline=BOSTON_IVY_OUTLINE)

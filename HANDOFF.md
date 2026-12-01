@@ -2,7 +2,7 @@
 
 ## Local ivy and house fractures
 
-`src/wall_ivy.py` uses `ruin.seed` to scatter ivy on street and exposed side walls with spacing and opening clearances. The two ivy meshes are exported as decor. `src/house_fractures.py` defines two connected gable and roof losses, on W4 and E0. The masonry core is exposed along the stepped break. The added roof losses use their own random stream.
+`src/wall_ivy.py` uses `ruin.seed` to scatter ivy on street and exposed side walls with spacing and opening clearances. The ivy meshes are exported as decor. Boston ivy on the cathedral uses a separate leaf outline and colour atlas. `src/house_fractures.py` defines two connected gable and roof losses, on W4 and E0. The masonry core is exposed along the stepped break. The added roof losses use their own random stream.
 
 The Blender circulation, alley and glazing audits passed. The optimized GLB loaded in Chrome and the W23 alley walk passed. The ivy atlas and stem texture can be regenerated with `src/make_textures.py`.
 
