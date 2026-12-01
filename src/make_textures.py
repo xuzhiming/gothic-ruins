@@ -81,6 +81,55 @@ def moss_layer(img, n, seed, cover, joints=None):
 M10_RAW = {"stone", "stone_moss", "rubble", "rubble_moss", "brick", "brick_bare", "plaster_edge", "plaster", "plaster_b", "plaster_c", "plaster_d", "timber"}
 WALL_K_F = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "compare", "wall", "wall_gain.json")
 WALL_K = {k: v for k, v in json.load(open(WALL_K_F)).items() if not k.startswith("_")} if os.path.exists(WALL_K_F) else {}
+# The house plinths have real joints; the stone tile contains only surface detail.
+def plinth_textures(n=512):
+    patches = pnoise(815, n, 1.8, kmin=3)
+    grain = pnoise(816, n, 0.75, kmin=16)
+    flecks = pnoise(817, n, 0.42, kmin=45)
+    pits = sm(-grain, -0.42, -0.14) * sm(-flecks, -0.63, -0.26)
+    veins = pnoise(818, n, 1.6, kx=2.5, kmin=4)
+    stone = col((120, 116, 103)) * (0.55 + 0.50*patches + 0.29*grain - 0.36*pits)[..., None]
+    stone += col((29, 23, 14)) * sm(veins, 0.57, 0.88)[..., None]
+    moss = sm(pnoise(819, n, 1.9, kmin=2) + 0.25*patches + 0.17*grain, 0.55, 0.96)
+    moss *= 0.62 + 0.38*flecks
+    green = col((73, 81, 42)) * (0.70 + 0.47*grain + 0.33*flecks)[..., None]
+    save("plinth_stone", stone)
+    save("plinth_moss", stone*(1 - moss[..., None]) + green*moss[..., None])
+    save("plinth_mortar", col((61, 55, 43))*(0.64 + 0.46*grain + 0.23*flecks)[..., None])
+    save_normal("plinth_n", 0.26*patches + 0.24*grain + 0.15*flecks - 0.35*pits, 3.3, res=n)
+
+
+plinth_textures()
+# Opaque leaf atlas shared by the individually folded, lobed leaf meshes.
+def ivy_textures(tile=256):
+    atlas = Image.new("RGB", (2*tile, 2*tile))
+    palettes = ((53, 79, 38), (45, 67, 42), (74, 86, 49), (83, 110, 45))
+    y, x = np.mgrid[0:tile, 0:tile] / (tile - 1)
+    for index, base in enumerate(palettes):
+        grain = pnoise(690 + index, tile, 1.1, kmin=13)
+        mottling = pnoise(704 + index, tile, 1.9, kmin=3)
+        tint = 0.67 + 0.29*mottling + 0.21*grain + 0.11*(1 - y)
+        rgb = np.clip(col(base)*tint[..., None]*255, 0, 255).astype(np.uint8)
+        leaf = Image.fromarray(rgb)
+        veins = Image.new("RGBA", leaf.size)
+        draw = ImageDraw.Draw(veins)
+        def line(points, color, width):
+            draw.line([(round((0.50 + 0.79*u)*(tile - 1)), round((0.95 - 0.90*v)*(tile - 1)))
+                       for u, v in points], fill=color, width=width, joint="curve")
+        light = (163, 172, 106, 108)
+        line([(0, 0), (0, .30), (.025, .65), (.02, .99)], light, 2)
+        for side in (-1, 1):
+            for base_y, tip_x, tip_y in ((.12, .48, .39), (.34, .36, .71), (.65, .14, .79)):
+                line([(0, base_y), (side*tip_x*.52, (base_y+tip_y)/2 + .03),
+                      (side*tip_x, tip_y)], (149, 161, 97, 78), 2)
+        leaf.paste(veins, mask=veins.getchannel("A"))
+        atlas.paste(leaf, (index % 2 * tile, (1 - index//2)*tile))
+    atlas.save(os.path.join(OUT, "ivy_leaf.png"))
+    noise = pnoise(723, 128, 1.25, ky=4, kmin=4)
+    save("ivy_stem", col((84, 72, 44))*(0.66 + 0.40*noise[..., None]))
+
+
+ivy_textures()
 # ---------------- stone ashlar (cathedral, house ground floors): 1024 px over 3 m, 8 courses (0.375 m) x 4 blocks (0.75 m).
 # ref (left_west / front_south cathedral): light warm-grey ashlar Lab ~(58, 1, 4) lit, clear darker joints, per-block tone steps,
 # dark soot runoff, pale weathered arrises.

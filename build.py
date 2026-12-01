@@ -15,6 +15,9 @@ import importlib, geom; importlib.reload(geom)
 import window_apertures as WA; WA.RECORDS.clear()
 from alley_layout import row_layout, partition_v, alley_routes, guard_boxes, ground_window_centers, preserve_window_damage
 from timber_rails import timber_rail_segments
+from house_plinth import build_plinth
+from wall_ivy import add_house_ivy
+from house_fractures import BROKEN_ENDS, gable_outline, roof_cells
 from geom import *
 from mathutils import Vector
 T0 = time.time()
@@ -388,7 +391,7 @@ for k in range(nseg + 1):   # piers (columns) at polygon vertices, outer buttres
 
 # --- roofs (partly collapsed): helper for a rectangular slope with holes + rafters
 ROOF_HOLES = {}   # keyed cathedral slopes: missing-tile cells (column, row) -> ruin_log.json (layout check across builds)
-def roof_slope(sl, tim, E0, E1, R0, R1, rng, frac, cell=1.3, thick=0.18, exposed=None, purlins=True, sag=0.0, key=None, fixed_cell=False):
+def roof_slope(sl, tim, E0, E1, R0, R1, rng, frac, cell=1.3, thick=0.18, exposed=None, purlins=True, sag=0.0, key=None, fixed_cell=False, break_cells=None):
     """E0,E1 eave corners; R0,R1 ridge corners (R0 above E0). exposed(a_world_point)->True removes all tiles there.
     Ruin (own rng stream RRo; note the tile-hole stream itself shifts where new exposed areas skip draws): rafters under holes partly missing or snapped, purlins
     missing, loose/slipped slates in the holes; sag (m) bows the slope down mid-length (and the ridge by 40 % of it).
@@ -404,6 +407,9 @@ def roof_slope(sl, tim, E0, E1, R0, R1, rng, frac, cell=1.3, thick=0.18, exposed
     da, db = (cell if fixed_cell else La/na), Lb/nbb; holes_cols = set(); loose = []
     aw = lambda i: min(da, La - da*i)   # column width (only the last fixed-cell column is narrower)
     RB = RU["roof"] if RU else None
+    # New collapse cells use their own draws so other slopes keep their seeded damage.
+    fracture_rng = random.Random(str(tuple(E0))) if break_cells else None
+    original_holes = set()
     def sv(a, b):   # sag offset at slope coords (a along eave, b up the slope)
         if not sag: return Vector((0, 0, 0))
         return -n*(sag*math.sin(math.pi*min(max(a/La, 0), 1))*(0.4 + 0.6*math.sin(math.pi*min(max(b/Lb, 0), 1))))
@@ -411,14 +417,19 @@ def roof_slope(sl, tim, E0, E1, R0, R1, rng, frac, cell=1.3, thick=0.18, exposed
         run = None
         for j in range(nbb + 1):
             c = E0 + ua*(da*i + aw(i)/2) + ub*(db*(j + 0.5))
-            hole = j < nbb and ((exposed is not None and exposed(c)) or (rng.random() < frac and 0 < j < nbb - 1))
+            original = j < nbb and ((exposed is not None and exposed(c)) or (rng.random() < frac and 0 < j < nbb - 1))
+            hole = original or (j < nbb and break_cells is not None and break_cells(c))
             if j < nbb and not hole:
                 run = j if run is None else run
             else:
                 if hole:
                     holes_cols.add(i)
+                    if original:
+                        original_holes.add(i)
                     if key: ROOF_HOLES.setdefault(key, []).append((i, j))
-                    if RB and RRo.random() < RB["loose_slate_p"]: loose.append((i, j))
+                    damage_rng = RRo if original else fracture_rng
+                    if RB and damage_rng.random() < RB["loose_slate_p"]:
+                        loose.append((i, j, damage_rng))
                 if run is not None:
                     a0, a1, b0, b1 = da*i, da*i + aw(i), db*run, db*j
                     cc = E0 + ua*((a0 + a1)/2) + ub*((b0 + b1)/2) - n*(thick/2) + sv((a0 + a1)/2, (b0 + b1)/2)
@@ -427,26 +438,27 @@ def roof_slope(sl, tim, E0, E1, R0, R1, rng, frac, cell=1.3, thick=0.18, exposed
     # rafters under every column that has a hole (and purlins there)
     if key: pin(key + "/rafters")
     for i in sorted(holes_cols):
+        damage_rng = RRo if i in original_holes else fracture_rng
         for f in (0.0, 0.5):
             a = da*i + aw(i)*f + 0.1
             pe, pr = E0 + ua*a - n*(thick + 0.1) + sv(a, 0), R0 + ua*a - n*(thick + 0.1) + sv(a, Lb)
             if RB:
-                r = RRo.random()
+                r = damage_rng.random()
                 if r < RB["rafter_missing"]: continue
                 if r < RB["rafter_missing"] + RB["rafter_broken"]:   # snapped: keep the eave or the ridge end
-                    k = RRo.uniform(0.3, 0.8)
-                    if RRo.random() < 0.5: pr = pe + (pr - pe)*k
+                    k = damage_rng.uniform(0.3, 0.8)
+                    if damage_rng.random() < 0.5: pr = pe + (pr - pe)*k
                     else: pe = pr + (pe - pr)*k
             beam(tim, pe, pr, 0.14, 0.2, up=n)
         if purlins:
             for fb in (0.2, 0.45, 0.7, 0.92):
-                if RB and RRo.random() < RB["purlin_missing"]: continue
+                if RB and damage_rng.random() < RB["purlin_missing"]: continue
                 beam(tim, E0 + ua*(da*i) + ub*(Lb*fb) - n*(thick + 0.32) + sv(da*i, Lb*fb), E0 + ua*(da*i + aw(i)) + ub*(Lb*fb) - n*(thick + 0.32) + sv(da*i + aw(i), Lb*fb), 0.16, 0.22, up=n)
     if key: pin(key + "/loose")
-    for (i, j) in loose:   # slipped slates hanging in the hole / lying on the rafters
-        c = E0 + ua*(da*i + aw(i)*RRo.uniform(0.2, 0.8)) + ub*(db*(j + RRo.uniform(0.1, 0.9))) - n*(thick + 0.02) + sv(da*(i + 0.5), db*(j + 0.5))
-        t = RRo.uniform(-0.6, 0.6); u2 = (ua*math.cos(t) + ub*math.sin(t)).normalized(); v2 = n.cross(u2).normalized()
-        obox(sl, c, u2, v2, (n + u2*RRo.uniform(-0.3, 0.3)).normalized(), RRo.uniform(0.12, 0.2), RRo.uniform(0.18, 0.3), 0.012)
+    for (i, j, damage_rng) in loose:   # slipped slates hanging in the hole / lying on the rafters
+        c = E0 + ua*(da*i + aw(i)*damage_rng.uniform(0.2, 0.8)) + ub*(db*(j + damage_rng.uniform(0.1, 0.9))) - n*(thick + 0.02) + sv(da*(i + 0.5), db*(j + 0.5))
+        t = damage_rng.uniform(-0.6, 0.6); u2 = (ua*math.cos(t) + ub*math.sin(t)).normalized(); v2 = n.cross(u2).normalized()
+        obox(sl, c, u2, v2, (n + u2*damage_rng.uniform(-0.3, 0.3)).normalized(), damage_rng.uniform(0.12, 0.2), damage_rng.uniform(0.18, 0.3), 0.012)
     sl.uvframe = None
     if sag:
         k = 6
@@ -773,6 +785,7 @@ def house(h, fr, D, street, ext_v0=False, ext_v1=False, seed=0):
                 if any(abs(wins[k]["s"] - o["s"]) < 1.7 for o in wins if o is not wins[k]) or abs(wins[k]["s"] - dv) < 2.0 or wins[k]["s"] < 1.3 or wins[k]["s"] > W - 1.3:
                     wins[k].update({"w": h["win_w"], "mull": 1, "sill": 1.0})
             ops = [{"s": dv, "w": HS["door_w"], "h": HS["door_h"] + (0.35 if h["door_kind"] == "round" else 0), "kind": h["door_kind"], "opening": "door"}] + wins
+            front_openings = ops
         else:
             ops = windows_row(W, h["win"][f], w=h["win_w"])
         isp = MATS[h["gf"] if f == 0 else h["upper"]] == "plaster"
@@ -889,6 +902,7 @@ def house(h, fr, D, street, ext_v0=False, ext_v1=False, seed=0):
     tp = math.tan(math.radians(h["pitch"])); ov_ = HS["overhang"]; hd_ = (D - uf)/2; ur = uf + hd_
     zr_ = ze + hd_*tp; zeo_ = ze - ov_*tp
     HR = (RU["houses"].get(hid, {}) if RU else {})
+    broken_end = BROKEN_ENDS.get(hid) if RU else None
     # Cut only existing roof surfaces concealed inside each dormer; preserve RNG/ruin layout.
     roof_cuts=[]
     for ff, fractions in ((fr,h["dormers"]),(Mirror(fr,D),h["rear_dormers"])):
@@ -910,12 +924,21 @@ def house(h, fr, D, street, ext_v0=False, ext_v1=False, seed=0):
         if "collapse" in HR and ue < ur:   # ruin: collapsed street-slope section (rafters / purlins exposed, partly broken)
             ex_ = ragged(HR["collapse"][0]*W, HR["collapse"][1]*W, 100 + seed, fr.v_of)
         _sl0,_ti0=len(hsl.f),len(tim.f)
-        roof_slope(hsl, tim, E0, E1, R0, R1, rng, h["holes"], cell=1.1, thick=0.16, exposed=ex_, sag=HR.get("sag", 0.0))
+        missing = roof_cells(fr, W, *broken_end, zeo_, zr_) if broken_end and ue < ur else None
+        roof_slope(hsl, tim, E0, E1, R0, R1, rng, h["holes"], cell=1.1, thick=0.16,
+                   exposed=ex_, sag=HR.get("sag", 0.0), break_cells=missing)
         WA.clip_new_roof(hsl,_sl0,roof_cuts); WA.clip_new_roof(tim,_ti0,roof_cuts)
     for vv, ext in ((0.15, ext_v0), (W - 0.15, ext_v1)):
         gm = upm if (ext and not h.get("gable_timber")) else plas
         if ext:
-            WA.gable(gm,fr.p2(uf,vv),fr.p2(D,vv),ze,zr_-.12,.3,[(ur-.5-uf,ur+.5-uf,ze+1.,ze+2.1)])
+            broken = broken_end and broken_end[0] == int(vv > 1)
+            if broken:
+                # The inner core faces are visible where the stepped fracture tears through the plaster.
+                fracture = (gable_outline, SC.B(G, "brick_bare"))
+            else:
+                fracture = None
+            WA.gable(gm,fr.p2(uf,vv),fr.p2(D,vv),ze,zr_-.12,.3,[(ur-.5-uf,ur+.5-uf,ze+1.,ze+2.1)],
+                     fracture=fracture)
         else: gable(gm, fr.p2(uf, vv), fr.p2(D, vv), ze, zr_ - 0.12, 0.3)
         if ext:   # attic window in the exposed end gable (+ timber framing on a half-timbered gable)
             a = fr.M(ur - 0.5, vv + (-0.17 if vv < 1 else 0.17), 0); b = fr.M(ur + 0.5, vv + (-0.17 if vv < 1 else 0.17), 0)
@@ -924,7 +947,8 @@ def house(h, fr, D, street, ext_v0=False, ext_v1=False, seed=0):
             if h.get("gable_timber") or (timber and MATS[h["upper"]] == "plaster"):
                 vo = vv + (-0.19 if vv < 1 else 0.19)
                 beam(tim, fr.M(uf + 0.1, vo, ze + 0.05), fr.M(D - 0.1, vo, ze + 0.05), 0.16, 0.08, up=(0, 0, 1))
-                for uu in (uf + hd_*0.35, ur - 0.8, ur + 0.8, D - hd_*0.35):
+                posts = (ur - 0.8, ur + 0.8, D - hd_*0.35) if broken else (uf + hd_*0.35, ur - 0.8, ur + 0.8, D - hd_*0.35)
+                for uu in posts:
                     ztop = ze + (min(uu - uf, D - uu))*tp - 0.2
                     beam(tim, fr.M(uu, vo, ze), fr.M(uu, vo, ztop), 0.14, 0.08, up=fr.dir(0, 1))
                 beam(tim, fr.M(uf + 0.2, vo, ze + 0.1), fr.M(ur, vo, zr_ - 0.3), 0.14, 0.08, up=fr.dir(0, 1))
@@ -977,9 +1001,22 @@ def house(h, fr, D, street, ext_v0=False, ext_v1=False, seed=0):
         for j in range(6):
             uu = 0.4 + j*(D - 0.8)/6; zt = PZ + rng.uniform(2.2, 6.5)*(1 - abs(j - 2.5)/4)
             fr.box(rub, uu, uu + (D - 0.8)/6 + 0.05, min(vv, vv + (0.9 if vv < 0 else -0.9)), max(vv, vv + (0.9 if vv < 0 else -0.9)), PZ, max(PZ + 1.2, zt))
-    # street-face plinth course (gap at the street door)
-    dv0, dv1 = dv - HS["door_w"]/2, dv + HS["door_w"]/2
-    fr.box(SC.B(G, "stone"), -0.08, HT, 0.0, dv0, PZ, PZ + 0.35); fr.box(SC.B(G, "stone"), -0.08, HT, dv1, W, PZ, PZ + 0.35)
+    # Use the reserved finish allowance at transverse alleys, where a full coping would
+    # narrow the audited walkway. The north-quarter houses also adjoin the tight return.
+    alley_finish = max(0, AC.get("finish_allowance", 0) - 0.006)
+    if h["row"] in ("W", "E"):
+        clearances = tuple(0.095 if exposed else alley_finish if AC.get("enabled") else None
+                           for exposed in (ext_v0, ext_v1))
+    else:
+        clearances = (0.019, 0.019)
+    half_door = HS["door_w"] / 2
+    build_plinth(SC, G + "_Plinth", fr.M, PZ, W, (dv - half_door, dv + half_door), clearances)
+    if RU:
+        end = None
+        if ext_v1 or (h["row"] in ("W", "E") and AC.get("enabled")):
+            end_openings = [dict(op, s=op["s"] + HT) for op in windows_row(D - 2*HT, 2)] if ext_v1 else []
+            end = (D - HT, end_openings, clearances[1] or 0.0)
+        add_house_ivy(SC, hid, fr.M, PZ, W, SH, front_openings, end)
     return ze, zr_
 
 hx0, hx1 = HS["row_x"]; ry0, ry1 = HS["row_y"]; Dh = hx1 - hx0
@@ -1132,15 +1169,17 @@ else: print("ruin pins:", len(PINS_USED), "used,", len([p for p in PINS_USED if 
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 for m in list(bpy.data.meshes): bpy.data.meshes.remove(m)
 MATS = {}
-MPROPS = {"brick_red": (0.9, 0.0), "brick_bare": (0.9, 0.0), "plaster_edge": (0.92, 0.0), "stair": (0.9, 0.0), "stair_riser": (0.92, 0.0), "stair_side": (0.9, 0.0), "stone": (0.85, 0.0), "rubble": (0.95, 0.0), "slate": (0.6, 0.0), "brick": (0.9, 0.0), "plaster": (0.92, 0.0), "plaster_b": (0.92, 0.0), "plaster_c": (0.92, 0.0), "plaster_d": (0.92, 0.0), "timber": (0.8, 0.0), "wframe": (0.75, 0.0),
+MPROPS = {"ivy_leaf": (0.52, 0.0), "ivy_stem": (0.86, 0.0),
+          "plinth_stone": (0.80, 0.0), "plinth_moss": (0.88, 0.0), "plinth_mortar": (0.96, 0.0),
+          "brick_red": (0.9, 0.0), "brick_bare": (0.9, 0.0), "plaster_edge": (0.92, 0.0), "stair": (0.9, 0.0), "stair_riser": (0.92, 0.0), "stair_side": (0.9, 0.0), "stone": (0.85, 0.0), "rubble": (0.95, 0.0), "slate": (0.6, 0.0), "brick": (0.9, 0.0), "plaster": (0.92, 0.0), "plaster_b": (0.92, 0.0), "plaster_c": (0.92, 0.0), "plaster_d": (0.92, 0.0), "timber": (0.8, 0.0), "wframe": (0.75, 0.0),
           "cobble": (0.9, 0.0), "iron": (0.62, 0.55), "glass": (0.09, 0.0), "glass_blind": (0.3, 0.2), "soil": (1.0, 0.0), "stone_moss": (0.92, 0.0), "rubble_moss": (0.97, 0.0),
           "decal_streak": (0.95, 0.0), "decal_grime": (0.97, 0.0), "decal_crack": (0.95, 0.0), "decal_lath": (0.9, 0.0)}
-NMAP = {"stone": "stone_n", "stone_moss": "stone_n", "slate": "slate_n", "brick": "brick_n", "brick_red": "brick_clean_n", "brick_bare": "brick_bare_n", "cobble": "cobble_n",
+NMAP = {"plinth_stone": "plinth_n", "plinth_moss": "plinth_n", "stone": "stone_n", "stone_moss": "stone_n", "slate": "slate_n", "brick": "brick_n", "brick_red": "brick_clean_n", "brick_bare": "brick_bare_n", "cobble": "cobble_n",
         "stair": "stair_n", "stair_riser": "stair_riser_n", "stair_side": "stair_side_n", "rubble": "rubble_n", "rubble_moss": "rubble_n", "soil": "soil_n",
         "plaster": "plaster_n", "plaster_b": "plaster_b_n", "plaster_c": "plaster_c_n", "plaster_d": "plaster_d_n"}   # M10: spall relief
 WALL_ROUGHNESS = {"stone", "stone_moss", "rubble", "rubble_moss", "brick", "brick_bare",
                   "plaster", "plaster_b", "plaster_c", "plaster_d"}
-NSTR = {"slate": 0.9, "cobble": 1.0, "stair": 0.9, "soil": 1.0}; NSTR.update({k: v for k, v in PLY["nstr"].items()})   # gap #12: stronger lime/brick relief
+NSTR = {"plinth_stone": 1.0, "plinth_moss": 1.0, "slate": 0.9, "cobble": 1.0, "stair": 0.9, "soil": 1.0}; NSTR.update({k: v for k, v in PLY["nstr"].items()})   # gap #12: stronger lime/brick relief
 def material(name):
     if name in MATS: return MATS[name]
     m = bpy.data.materials.new(name.capitalize()); m.use_nodes = True
@@ -1192,7 +1231,7 @@ def make_obj(name, bk, origin=None, props=None):
     if origin is not None: ob.location = origin
     for k, v in (props or {}).items(): ob[k] = v
     return ob
-ROLE = {"Approach": "approach", "Base": "base", "Glass": "glass", "Decal": "decor", "Debris": "decor"}
+ROLE = {"Approach": "approach", "Base": "base", "Glass": "glass", "Decal": "decor", "Debris": "decor", "Ivy": "decor"}
 nf = 0
 for (g, m), bk in sorted(SC.b.items()):
     ob = make_obj(f"{g}_{m}", bk, props={"role": ROLE.get(g, "solid"), "group": g}); nf += bk.nfaces()

@@ -4,9 +4,12 @@ from mathutils.geometry import tessellate_polygon, barycentric_transform
 import geom
 RECORDS=[]
 
-def panel(bk, outer, holes, o, S, T, thickness):
+def panel(bk, outer, holes, o, S, T, thickness, *, fracture_edges=(), fracture_material=None):
     """Extrude a polygon with inner loops; preserve original boundary and UV mapping."""
-    loops=[geom.ccw(outer)]+[geom.ccw(h)[::-1] for h in holes]
+    outline = geom.ccw(outer)
+    if outline is not outer:
+        fracture_edges = {(len(outer) - 2 - i) % len(outer) for i in fracture_edges}
+    loops=[outline]+[geom.ccw(h)[::-1] for h in holes]
     o,S,T=Vector(o),Vector(S),Vector(T); N=S.cross(T).normalized()
     flat=[p for lp in loops for p in lp]
     f=[o+S*x+T*y+N*thickness/2 for x,y in flat]
@@ -18,16 +21,23 @@ def panel(bk, outer, holes, o, S, T, thickness):
     for lp in loops:
         for i in range(len(lp)):
             a=k+i; c=k+(i+1)%len(lp)
-            bk.face([b[a],b[c],f[c],f[a]])
+            edge = fracture_material if k == 0 and i in fracture_edges else bk
+            edge.face([b[a],b[c],f[c],f[a]])
         k+=len(lp)
 
 def record(name,center,normal,along,half_depth,kind):
     RECORDS.append(dict(id=name,center=list(center),normal=list(normal),along=list(along),half_depth=half_depth,kind=kind))
 
-def gable(bk,p0,p1,z0,apex,thickness,openings=()):
+def gable(bk,p0,p1,z0,apex,thickness,openings=(), *, fracture=None):
     p0,p1=Vector((*p0,0)),Vector((*p1,0)); S=(p1-p0).normalized(); L=(p1-p0).length
     holes=[[(a,lo-z0),(b,lo-z0),(b,hi-z0),(a,hi-z0)] for a,b,lo,hi in openings]
-    panel(bk,[(0,0),(L,0),(L/2,apex-z0)],holes,p0+Vector((0,0,z0)),S,(0,0,1),thickness)
+    if fracture is None:
+        outline, edges, material = [(0,0),(L,0),(L/2,apex-z0)], (), None
+    else:
+        profile, material = fracture
+        outline, edges = profile(L, apex - z0)
+    panel(bk,outline,holes,p0+Vector((0,0,z0)),S,(0,0,1),thickness,
+          fracture_edges=edges, fracture_material=material)
     for i,(a,b,lo,hi) in enumerate(openings):
         record(bk.group+'_gable_'+str(len(RECORDS)), p0+S*((a+b)/2)+Vector((0,0,(lo+hi)/2)),S.cross(Vector((0,0,1))),S,thickness/2,'gable')
 

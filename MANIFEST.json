@@ -12,16 +12,16 @@
     "sha256": "ee2949fdf4d1874a9ef5559eaadb329a30e9f9d2ca5718035ae72e4b3e8cf78c"
   },
   "build.py": {
-    "bytes": 94349,
-    "sha256": "9a6a67a0bc70b020a6a251a266ab1be96cf412a4ff87aec590e287219a92c365"
+    "bytes": 96745,
+    "sha256": "0971ead1147fbcd4e51a0b3f17fc0fca9af502044ea48485fffbf60d28505b21"
   },
   "spaces.json": {
     "bytes": 46285,
     "sha256": "8ee9ca16c8326bf15d8d289abb07b7a807dc707b49bd156d022d31f59384396e"
   },
   "HANDOFF.md": {
-    "bytes": 3710,
-    "sha256": "7badc62b75ccfe9b721b60ebc432b7ad55d39c2ec2b5218c74dc19c2d0517a34"
+    "bytes": 4823,
+    "sha256": "9f88ae73c50f9a243c26572d8902d2855ca6c0d82b24c24292770275dcd4324f"
   },
   "run_all.sh": {
     "bytes": 4471,
@@ -60,8 +60,8 @@
     "sha256": "b3fe32a65765a02bb425563335038477d387550ad5fb759ba8798437f04fbc62"
   },
   "src/window_apertures.py": {
-    "bytes": 4475,
-    "sha256": "8ec39ce91f92c93ed6b3a529ae7db1aa865bbf1793afb8c8b262b8bacc1ba940"
+    "bytes": 4988,
+    "sha256": "9f54410004c9600abbe98ad95760202b9d0099be4bf31aaaea594c1213c5ccb6"
   },
   "src/render_beauty.py": {
     "bytes": 5752,
@@ -80,12 +80,12 @@
     "sha256": "edc7d3f030696b794385fe2421ec4c84ea1b148959ddfefa307a77e851f51ee1"
   },
   "src/geom.py": {
-    "bytes": 34272,
-    "sha256": "a9195f644fa9d6c7a8e84dc08e43fd5b7236f09a3b2dd013c838fecd6424db02"
+    "bytes": 34435,
+    "sha256": "fc36a03476a1ddfdd673647ce73247ac3317bee6a53793307c33959e8853a7d5"
   },
   "src/make_textures.py": {
-    "bytes": 41233,
-    "sha256": "c86297e736c670ea461ef31efcaf88e26ffeb910793ab8ffaa36dc43170465ef"
+    "bytes": 43831,
+    "sha256": "39581dee75413052072ee43552782b25a0e166b1b5ce2328459ac10b96dae99d"
   },
   "docs/window-audit-t22.md": {
     "bytes": 7544,
@@ -216,8 +216,8 @@
     "sha256": "5e70b8084878988155e0b3b330388b97755a047eb681a1ca61589442a818b023"
   },
   "web/building_opt.glb": {
-    "bytes": 10128256,
-    "sha256": "be1a8739f4bacc124622db59ad9639a11cec7832c7e0bde9823e878a4279c2ea"
+    "bytes": 11986344,
+    "sha256": "d8bcba6dfeb055491cb07f4fb749ca347ad22469b309c62e462bfa507dcda013"
   },
   "compare/mat/warm_light.json": {
     "bytes": 516,
@@ -238,5 +238,45 @@
   "tools/update_wall_textures.py": {
     "bytes": 4245,
     "sha256": "15f756b84ab77378f3503978804c3341650e70dc7c97a78b49eb66cca80e8421"
+  },
+  "README.md": {
+    "bytes": 12130,
+    "sha256": "43602be05285e62f46475eae8bd576acba34f9e3a508aef0176d0ae3c92ea574"
+  },
+  "src/house_plinth.py": {
+    "bytes": 5519,
+    "sha256": "abb469ca03583f9fef9caab89f8f26d645cb3d3f1e31e3b1c8eba6d9a78760bd"
+  },
+  "tex/plinth_mortar.png": {
+    "bytes": 347908,
+    "sha256": "e3028a403fe35ed00c4def8f325c09bb4c44cffb45fae160bccd60c21316c119"
+  },
+  "tex/plinth_moss.png": {
+    "bytes": 490173,
+    "sha256": "f97d46d6047004c91dc7540c56a32a1c972af83ed974ae4dd8b3b54dcda0a4d0"
+  },
+  "tex/plinth_n.png": {
+    "bytes": 644918,
+    "sha256": "53b202fa2f7dcb43b212a051a06257b424413bb96edd47f578213a4f77a25066"
+  },
+  "tex/plinth_stone.png": {
+    "bytes": 451245,
+    "sha256": "4b40b8aea2b72d0c36cb25855d4418fa7b427daddcdb461fc4f5dfb6013a94b3"
+  },
+  "src/wall_ivy.py": {
+    "bytes": 5788,
+    "sha256": "c2f9693769c3c0586567a41372288b31e66e66cb23a8a253ed89ba7079ec790f"
+  },
+  "src/house_fractures.py": {
+    "bytes": 1357,
+    "sha256": "3cc0bf20aa2b0becdd42462dcbed5eec17c5ccedaa6a8c7588d3014c906279c7"
+  },
+  "tex/ivy_leaf.png": {
+    "bytes": 298482,
+    "sha256": "8e92860cd0937cec1e8bd01f8e658d122d27a8ad1d5e67bfbdb5dd50d1b47cd0"
+  },
+  "tex/ivy_stem.png": {
+    "bytes": 15932,
+    "sha256": "774d1c8d529b6966423beef8e7e3fb1225dcab420b29af2c69a0be8b6110d095"
   }
 }

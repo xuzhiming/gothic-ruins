@@ -5,7 +5,7 @@ from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
 TEX_M = {"stone": 3.0, "rubble": 4.0, "slate": 2.0, "brick": 2.0, "brick_bare": 2.0, "plaster_edge": 1.0, "brick_red": 2.0, "stair": 2.0, "stair_riser": 2.0, "stair_side": 2.0, "plaster": 4.0, "plaster_b": 4.0, "plaster_c": 4.0, "plaster_d": 8.0, "timber": 1.5, "wframe": 1.0, "cobble": 4.0,
-         "iron": 1.0, "glass": 2.0, "soil": 6.0, "plinth": 4.0, "stone_moss": 3.0, "rubble_moss": 4.0}
+         "iron": 1.0, "glass": 2.0, "soil": 6.0, "plinth_stone": 1.25, "plinth_moss": 1.25, "plinth_mortar": 0.50, "stone_moss": 3.0, "rubble_moss": 4.0}
 # ---- ruin state (set by build.py from params.json "ruin"): None = intact model
 RUIN = None            # the params dict
 RR = random.Random(0)  # ruin rng (separate stream: the pre-ruin seeded layouts - roof holes, patches, braces - are unchanged)
